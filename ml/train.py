@@ -172,6 +172,7 @@ def _fit_final(
 
 def run(cfg: TrainConfig) -> dict[str, Any]:
     started = time.time()
+    commit = git_commit()  # stamp the code as it was when training started
     # ---------------------------------------------------------------- 1. data
     raw = load_raw(cfg.data_path)
     data_sha = file_sha256(cfg.data_path)
@@ -530,7 +531,6 @@ def run(cfg: TrainConfig) -> dict[str, Any]:
     ]
     examples = _examples(test_df, encoder, scoring, test_margin)
 
-    commit = git_commit()
     version = cfg.version or make_version(commit)
     plots_dir = Path(tempfile.mkdtemp(prefix="ml-plots-"))
     ev.plot_pr_curves(
