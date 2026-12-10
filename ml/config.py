@@ -35,7 +35,6 @@ class TrainConfig:
     cv_folds: int = 4  # ...validating on each of the last 4 with everything before it
     min_test_positives: int = 100
     max_ci_half_width: float = 0.06
-    age_drop_threshold: float = 0.01  # Q1: drop Age if removing it costs less than this (CV PR-AUC)
     min_make_rows: int = 50  # rarer makes are grouped as "Other"
     min_group_size: int = 30  # fairness: smaller groups are "too small to judge"
     min_group_referrals: int = 5

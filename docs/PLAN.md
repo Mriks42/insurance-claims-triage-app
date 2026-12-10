@@ -130,7 +130,7 @@ docs/                    PLAN.md, MODEL_CARD.md, ROADMAP.md, fraud_guidelines/
 
 One command, `python -m ml.train`, with every step deterministic: numpy, Optuna and booster seeds are fixed, threads are fixed, and LightGBM runs with `deterministic=True`. Each run is logged to MLflow in a local SQLite store at `mlruns/mlflow.db` (MLflow 3.x refuses the plain file store by default). The model card is **generated from `metrics.json`**, so no number is typed by hand.
 
-> **Changed after the first M1 review (approved 2026-12-10):** the first model scored test PR-AUC 0.153. Tuning on one validation split chased noise, so tuning moved to 4 rolling time folds inside train + validation. Three changes (a constrained search, guideline flags, an XGBoost + LightGBM average) are adopted only if their gain clears noise. The final model is refit on train + validation, which reverses Q9. Calibration and tiers come from the out-of-fold scores. Every test-period evaluation is logged in `ml/test_evaluations.json`. The rest of §4 describes the original plan.
+> **Changed after the first M1 review (approved 2026-12-10):** the first model scored test PR-AUC 0.153. Tuning on one validation split chased noise, so tuning moved to 4 rolling time folds inside train + validation. Three changes (a constrained search, guideline flags, an XGBoost + LightGBM average) are adopted only if their gain clears noise. The final model is refit on train + validation, which reverses Q9. Calibration and tiers come from the out-of-fold scores. Every test-period evaluation is logged in `ml/test_evaluations.json`. After the fairness review, Age was excluded (see Q1), and a tie-break was agreed before the next run: when XGBoost and LightGBM are within noise on the folds, XGBoost is used, because its effects were smoother on this data. The rest of §4 describes the original plan.
 
 ### 4.1 Validation (Pandera)
 
@@ -522,7 +522,7 @@ Each milestone gets its own branch, starting from the previous one: `feat/m0-pla
 
 ## 13. Open questions (each has a default I'll use unless you say otherwise)
 
-- **Q1: Should `Age` be a model input?** The brief doesn't exclude it, but showing "Policyholder is under 25" as a reason is uncomfortable, and age is protected in some places.
+- **Q1: Should `Age` be a model input?** *Overridden on 2026-12-10 after the M1 fairness review: Age is out of the model and kept only for the fairness audit. Its effect was jagged noise, "age not recorded" was heavily over-referred, and age-based reasons can't be defended. The rule below would have kept it (removing it cost 0.022 fold PR-AUC).* The brief doesn't exclude it, but showing "Policyholder is under 25" as a reason is uncomfortable, and age is protected in some places.
   - *Default:* keep it, with "not recorded" as its own state, and run ablation A3. If dropping Age costs less than 0.01 validation PR-AUC, drop it and use Age for the fairness audit only.
 - **Q2: What about inputs a claimant can't know at filing?**
   - *Default for `NumberOfSuppliments`:* drop it, since it is added after filing. A4 will show what that costs.

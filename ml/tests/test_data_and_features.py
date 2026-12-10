@@ -12,6 +12,7 @@ from ml.features import (
     ALWAYS_EXCLUDED,
     CALENDAR,
     CANDIDATE_FEATURES,
+    EXCLUDED_BY_DECISION,
     NO_SENTENCE,
     NOT_KNOWN_AT_FILING,
     PROTECTED,
@@ -58,7 +59,9 @@ def test_candidate_features_exclude_every_forbidden_column() -> None:
         | set(REDUNDANT)
         | set(NOT_KNOWN_AT_FILING)
         | set(NO_SENTENCE)
+        | set(EXCLUDED_BY_DECISION)
     )
+    assert "Age" in EXCLUDED_BY_DECISION
     assert not forbidden & set(CANDIDATE_FEATURES)
     assert (
         "claim_gap_days" in CANDIDATE_FEATURES

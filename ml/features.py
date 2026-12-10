@@ -26,6 +26,10 @@ CALENDAR = (
     "DayOfWeekClaimed",
 )
 PROTECTED = ("Sex", "MaritalStatus")  # fairness audit only
+# Age is also kept out of the model and used only for the fairness audit. Decided on 2026-12-10 after
+# the M1 fairness review, overriding the M0 rule (keep Age if it adds >= 0.01 PR-AUC): its effect was
+# jagged noise, "age not recorded" was badly over-referred, and age-based reasons can't be defended.
+EXCLUDED_BY_DECISION = ("Age",)
 REDUNDANT = ("PolicyType", "AgeOfPolicyHolder")
 NOT_KNOWN_AT_FILING = ("NumberOfSuppliments",)
 NO_SENTENCE = ("DriverRating",)  # 1–4 code with no documented meaning
@@ -47,7 +51,6 @@ CANDIDATE_FEATURES: tuple[str, ...] = (
     "PoliceReportFiled",
     "WitnessPresent",
     "AccidentArea",
-    "Age",
     "claim_gap_days",
 )
 

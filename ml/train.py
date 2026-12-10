@@ -27,7 +27,7 @@ import logging
 import math
 import tempfile
 import time
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -75,10 +75,21 @@ FAMILIES = ("logistic", "xgboost", "lightgbm")
 TREES = ("xgboost", "lightgbm")
 FAMILY_LABEL = {"xgboost": "XGBoost", "lightgbm": "LightGBM", "logistic": "Logistic regression"}
 PROTOCOL = (
-    "v2: tuned on 4 rolling time folds inside the development period (train + validation); "
+    "v2.1: tuned on 4 rolling time folds inside the development period (train + validation); "
     "changes adopted only when their paired 95% interval is above zero; final model refit on "
-    "the whole development period"
+    "the whole development period; Age excluded on fairness grounds; XGBoost preferred when "
+    "XGBoost and LightGBM are within noise"
 )
+
+
+def tree_rule(lightgbm_minus_xgboost: dict[str, float]) -> tuple[str, str]:
+    """Pick between the two tree families. A clear winner wins; within noise, XGBoost is preferred
+    (depth-wise trees gave smoother, steadier effects on this data than leaf-wise LightGBM)."""
+    if lightgbm_minus_xgboost["ci_low"] > 0:
+        return "lightgbm", "LightGBM is better beyond noise"
+    if lightgbm_minus_xgboost["ci_high"] < 0:
+        return "xgboost", "XGBoost is better beyond noise"
+    return "xgboost", "within noise, so XGBoost is preferred (agreed tie-break)"
 
 
 class StopTraining(RuntimeError):
@@ -115,9 +126,11 @@ class Setup:
     space: str
     tuned: dict[str, TunedModel]
     kind: str  # single | ensemble
+    tree: str = "xgboost"  # the tree family picked by tree_rule
+    choice: dict[str, Any] = field(default_factory=dict)
 
     def best_tree(self) -> TunedModel:
-        return max((self.tuned[f] for f in TREES), key=lambda t: t.val_pr_auc)
+        return self.tuned[self.tree]
 
     def components(self) -> list[tuple[str, dict[str, Any]]]:
         if self.kind == "ensemble":
@@ -231,38 +244,49 @@ def run(cfg: TrainConfig) -> dict[str, Any]:
     def dev_for(features: list[str]) -> Dev:
         return Dev(features, dev_df, test_df, fold_idx, cfg.min_make_rows)
 
-    # ---------------------------------------------------------------- 4. tune, Age decision
+    # ---------------------------------------------------------------- 4. tune
     candidate = list(CANDIDATE_FEATURES)
-    log.info("Tuning on %d candidate features (wide search)", len(candidate))
-    dev_cand = dev_for(candidate)
-    tuned_cand = _tune_families(dev_cand, cfg, "wide", FAMILIES)
-    best_cand = max((tuned_cand[f] for f in TREES), key=lambda t: t.val_pr_auc)
-    no_age = [f for f in candidate if f != "Age"]
-    dev_no_age = dev_for(no_age)
-    cv_with = best_cand.val_pr_auc
-    cv_without = cv_score(
-        dev_no_age.folds,
-        cv_margins(
-            best_cand.family, best_cand.params, dev_no_age.folds, cfg.seed, dev_no_age.encoder
-        ),
-    )
-    drop_age = (cv_without - cv_with) > -cfg.age_drop_threshold
     age_decision = {
-        "rule": f"drop Age if removing it costs less than {cfg.age_drop_threshold} mean CV PR-AUC",
-        "model": best_cand.family,
-        "cv_pr_auc_with_age": round(cv_with, 4),
-        "cv_pr_auc_without_age": round(cv_without, 4),
-        "change_when_removed": round(cv_without - cv_with, 4),
-        "decision": "dropped" if drop_age else "kept",
+        "decision": "excluded",
+        "decided_on": "2026-12-10",
+        "reason": (
+            "fairness: its effect was jagged noise, 'age not recorded' was heavily over-referred, and "
+            "age-based reasons can't be defended; overrides the M0 rule of keeping Age if it adds 0.01 "
+            "or more PR-AUC"
+        ),
     }
-    log.info("Age: with %.4f, without %.4f → %s", cv_with, cv_without, age_decision["decision"])
-    if drop_age:
-        log.info("  re-tuning without Age")
-        dev_cur = dev_no_age
-        current = Setup(no_age, "wide", _tune_families(dev_cur, cfg, "wide", FAMILIES), "single")
-    else:
-        dev_cur, current = dev_cand, Setup(candidate, "wide", tuned_cand, "single")
+    log.info("Tuning on %d candidate features (wide search; Age excluded)", len(candidate))
+    dev_cur = dev_for(candidate)
     ys = [f.y_val for f in dev_cur.folds]
+
+    def make_setup(
+        features: list[str], space: str, tuned: dict[str, TunedModel], kind: str, dev: Dev
+    ) -> Setup:
+        mx = cv_margins("xgboost", tuned["xgboost"].params, dev.folds, cfg.seed, dev.encoder)
+        mlg = cv_margins("lightgbm", tuned["lightgbm"].params, dev.folds, cfg.seed, dev.encoder)
+        diff = ev.paired_cv_diff(ys, mlg, mx, cfg.bootstrap, cfg.seed)
+        tree, why = tree_rule(diff)
+        log.info(
+            "    trees: LightGBM − XGBoost %+.4f (95%% CI %+.4f to %+.4f) → %s (%s)",
+            diff["diff"],
+            diff["ci_low"],
+            diff["ci_high"],
+            FAMILY_LABEL[tree],
+            why,
+        )
+        choice = {
+            "xgboost_cv_pr_auc": round(cv_score(dev.folds, mx), 4),
+            "lightgbm_cv_pr_auc": round(cv_score(dev.folds, mlg), 4),
+            "lightgbm_minus_xgboost": diff,
+            "chosen": tree,
+            "why": why,
+        }
+        return Setup(features, space, tuned, kind, tree, choice)
+
+    current = make_setup(
+        candidate, "wide", _tune_families(dev_cur, cfg, "wide", FAMILIES), "single", dev_cur
+    )
+    tuned_cand = current.tuned
     cur_m = _setup_margins(current, dev_cur, cfg.seed)
 
     # ---------------------------------------------------------------- 5. improvements
@@ -307,11 +331,12 @@ def run(cfg: TrainConfig) -> dict[str, Any]:
     tuned_c = _tune_families(dev_cur, cfg, "constrained", TREES)
     consider(
         "Constrained search space",
-        Setup(
+        make_setup(
             current.features,
             "constrained",
             {**tuned_c, "logistic": current.tuned["logistic"]},
             current.kind,
+            dev_cur,
         ),
         dev_cur,
     )
@@ -321,11 +346,12 @@ def run(cfg: TrainConfig) -> dict[str, Any]:
     dev_f = dev_for(feats_f)
     consider(
         "Add guideline flags",
-        Setup(
+        make_setup(
             feats_f,
             current.space,
             _tune_families(dev_f, cfg, current.space, FAMILIES),
             current.kind,
+            dev_f,
         ),
         dev_f,
     )
@@ -361,6 +387,7 @@ def run(cfg: TrainConfig) -> dict[str, Any]:
         "baseline_mean_pr_auc": round(cv_score(dev_cur.folds, base_m), 4),
         "chosen_minus_baseline": ev.paired_cv_diff(ys, cur_m, base_m, cfg.bootstrap, cfg.seed),
         "experiments": experiments,
+        "tree_choice": current.choice,
         "tuning_candidate_set": {k: round(v.val_pr_auc, 4) for k, v in tuned_cand.items()},
         "tuning": {
             k: {

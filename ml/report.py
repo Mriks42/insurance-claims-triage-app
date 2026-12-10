@@ -357,11 +357,23 @@ def render_model_card(bundle: Path) -> str:
     )
     w(f"- No plain-English meaning: {', '.join(f'`{x}`' for x in ex['no_plain_sentence'])}.")
     ad = m["age_decision"]
-    w(
-        f"- **Age:** {ad['decision']}. Rule agreed in M0: {ad['rule']}. With Age, {num(ad['cv_pr_auc_with_age'])}; "
-        f"without, {num(ad['cv_pr_auc_without_age'])} (change {ad['change_when_removed']:+.3f}, "
-        f"{FAMILY_LABEL[ad['model']]})."
-    )
+    if "reason" in ad:
+        back = next((a for a in m["ablations"] if a["key"] == "toggle_age"), None)
+        cost = (
+            f" On the time folds, adding it back changes mean fold PR-AUC by {back['change_vs_final']['diff']:+.3f} "
+            f"(95% CI {interval(back['change_vs_final'])}; section 11)."
+            if back
+            else ""
+        )
+        w(
+            f"- **Age:** {ad['decision']} (decided {ad['decided_on']}) on {ad['reason']}.{cost} It is still used for the fairness audit."
+        )
+    else:
+        w(
+            f"- **Age:** {ad['decision']}. Rule agreed in M0: {ad['rule']}. With Age, {num(ad['cv_pr_auc_with_age'])}; "
+            f"without, {num(ad['cv_pr_auc_without_age'])} (change {ad['change_when_removed']:+.3f}, "
+            f"{FAMILY_LABEL[ad['model']]})."
+        )
     w("")
     w("## 6. Training and model selection")
     w("")
@@ -411,6 +423,16 @@ def render_model_card(bundle: Path) -> str:
         )
     )
     w("")
+    tc = cv.get("tree_choice")
+    if tc:
+        d = tc["lightgbm_minus_xgboost"]
+        w(
+            f"Between the two tree families: XGBoost {num(tc['xgboost_cv_pr_auc'])}, LightGBM "
+            f"{num(tc['lightgbm_cv_pr_auc'])} (LightGBM minus XGBoost {d['diff']:+.3f}, 95% CI {interval(d)}); "
+            f"{FAMILY_LABEL[tc['chosen']]} was used because {tc['why']}. The tie-break was agreed before this run: "
+            "XGBoost's depth-wise trees gave smoother effects on this data."
+        )
+        w("")
     w(f"**Chosen: {setup}**, refit on the whole development period. Hyperparameters:")
     w("")
     w("```json")

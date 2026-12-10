@@ -20,7 +20,7 @@ Browse runs with `uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.d
 1. **Validate:** Pandera checks on the raw file and the cleaned frame, and a data-issues report. Age 0 means not recorded; the one row without a claim date is dropped.
 2. **Periods:** the filed date is rebuilt from the calendar fields (`ml/dates.py`). The earliest ~70% of claims by filed date are train, the next ~15% validation and the latest ~15% test, cut on date boundaries. Train and validation together form the *development period*. The test period stays sealed until step 8, and training stops if it has fewer than 100 fraud cases.
 3. **Time folds:** the development period is cut into 8 date-aligned chunks. Each of the last 4 is predicted by a model trained on everything before it.
-4. **Tune:** logistic regression, XGBoost and LightGBM (Optuna), scored on the mean PR-AUC across the 4 folds. Age is dropped only if removing it costs less than 0.01.
+4. **Tune:** logistic regression, XGBoost and LightGBM (Optuna), scored on the mean PR-AUC across the 4 folds. Age is not a model input (fairness decision; it is used only for the fairness audit). Between the two tree families, a clear winner wins; if they're within noise, XGBoost is used.
 5. **Try three changes in order:** a constrained search space, the guideline flags, and an XGBoost + LightGBM average. Each is adopted only if its paired 95% interval is above zero.
 6. **Calibrate and set tiers:** calibration (Platt or isotonic), tier thresholds (top 5% High, next 15% Medium) and the percentile reference all come from the pooled out-of-fold scores.
 7. **Ablations:** each variant is re-tuned on the same folds with the same budget.

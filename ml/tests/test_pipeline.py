@@ -18,6 +18,7 @@ from ml.config import LABEL
 from ml.features import (
     ALWAYS_EXCLUDED,
     CALENDAR,
+    EXCLUDED_BY_DECISION,
     FLAG_NAMES,
     FLAGS,
     PROTECTED,
@@ -29,9 +30,15 @@ from ml.features import (
 from ml.modeling import fit, fit_ensemble
 from ml.split import rolling_folds, time_split
 from ml.tests.conftest import tiny_config
-from ml.train import _update_test_log
+from ml.train import _update_test_log, tree_rule
 
-FORBIDDEN = set(ALWAYS_EXCLUDED) | set(CALENDAR) | set(PROTECTED) | set(REDUNDANT)
+FORBIDDEN = (
+    set(ALWAYS_EXCLUDED)
+    | set(CALENDAR)
+    | set(PROTECTED)
+    | set(REDUNDANT)
+    | set(EXCLUDED_BY_DECISION)
+)
 
 
 def _column_owners(bundle: Path) -> set[str]:
@@ -344,3 +351,20 @@ def test_dry_run_stops_before_the_test_period(synthetic_csv: Path, tmp_path: Pat
     out = run(cfg)
     assert out["test"] is None
     assert not cfg.artifacts_dir.exists()  # nothing written
+
+
+@pytest.mark.parametrize(
+    ("ci", "expected"),
+    [((0.01, 0.03), "lightgbm"), ((-0.03, -0.01), "xgboost"), ((-0.01, 0.02), "xgboost")],
+)
+def test_tree_tie_break_prefers_xgboost_within_noise(
+    ci: tuple[float, float], expected: str
+) -> None:
+    chosen, _ = tree_rule({"diff": sum(ci) / 2, "ci_low": ci[0], "ci_high": ci[1]})
+    assert chosen == expected
+
+
+def test_age_never_reaches_the_model(trained: dict[str, Any]) -> None:
+    assert "Age" not in trained["metrics"]["model"]["features"]
+    assert not any(c == "Age" for c in trained["metrics"]["model"]["encoded_columns"])
+    assert trained["metrics"]["cv"]["tree_choice"]["chosen"] in ("xgboost", "lightgbm")
