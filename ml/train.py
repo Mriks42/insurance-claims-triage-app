@@ -258,10 +258,23 @@ def run(cfg: TrainConfig) -> dict[str, Any]:
             [f for f in final_features if f != "claim_gap_days"],
         ),
     }
+    # Each variant is re-tuned with the same budget, so the final set doesn't get an unfair edge
+    # from hyperparameters that were chosen for it on this same validation set.
     ablations = []
     for key, (label, feats) in ablation_defs.items():
         ma = Matrices(feats, parts, cfg.min_make_rows)
-        _, am = _fit_and_margin(best.family, best.params, ma, y, cfg.seed, ("val",))
+        _, fixed = _fit_and_margin(best.family, best.params, ma, y, cfg.seed, ("val",))
+        retuned = tune(
+            best.family,
+            ma.x["train"],
+            y["train"],
+            ma.x["val"],
+            y["val"],
+            ma.encoder,
+            trials=cfg.optuna_trials,
+            seed=cfg.seed,
+        )
+        _, am = _fit_and_margin(best.family, retuned.params, ma, y, cfg.seed, ("val",))
         diff = ev.paired_bootstrap_diff(
             y["val"], am["val"], margins["val"], ev.pr_auc, cfg.bootstrap, cfg.seed
         )
@@ -273,13 +286,15 @@ def run(cfg: TrainConfig) -> dict[str, Any]:
                 "val_pr_auc": round(ev.pr_auc(y["val"], am["val"]), 4),
                 "val_roc_auc": round(ev.roc_auc(y["val"], am["val"]), 4),
                 "change_vs_final": diff,
+                "fixed_params_val_pr_auc": round(ev.pr_auc(y["val"], fixed["val"]), 4),
             }
         )
         log.info(
-            "  ablation %-18s val PR-AUC %.4f (Δ %+.4f)",
+            "  ablation %-18s val PR-AUC re-tuned %.4f (Δ %+.4f), final's params %.4f",
             key,
             ablations[-1]["val_pr_auc"],
             diff["diff"],
+            ablations[-1]["fixed_params_val_pr_auc"],
         )
 
     # ---------------------------------------------------------------- 7. test period (once)
@@ -367,12 +382,17 @@ def run(cfg: TrainConfig) -> dict[str, Any]:
         pr["value"],
     )
 
-    fairness = fairness_report(
-        parts["test"], test_tiers, min_size=cfg.min_group_size, min_refs=cfg.min_group_referrals
-    )
-
     # global importance from the same contributions that drive reason codes
     contrib = scoring.feature_contributions(x_test)
+    fairness = fairness_report(
+        parts["test"],
+        test_tiers,
+        min_size=cfg.min_group_size,
+        min_refs=cfg.min_group_referrals,
+        contributions=contrib,
+        bootstrap=cfg.bootstrap,
+        seed=cfg.seed,
+    )
     mean_abs = {k: round(float(np.abs(v).mean()), 4) for k, v in contrib.items()}
     importance = [
         {"feature": k, "mean_abs_contribution": mean_abs[k]}

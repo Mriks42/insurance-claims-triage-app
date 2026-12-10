@@ -455,15 +455,25 @@ def render_model_card(bundle: Path) -> str:
     w("## 11. Ablations (validation period)")
     w("")
     w(
-        f"Each row refits the selected model ({fam}, same hyperparameters) with one change to the final feature set. "
-        f"Change is ablation minus final, with a paired-bootstrap 95% interval. With {s['val']['fraud']} validation "
-        "fraud cases, differences whose interval includes zero are noise."
+        f"Each row makes one change to the final feature set and **re-tunes** {fam} with the same Optuna budget, "
+        "so every variant gets the same benefit from tuning on validation. Change is variant minus final, with a "
+        f"paired-bootstrap 95% interval. With {s['val']['fraud']} validation fraud cases these intervals only "
+        "cover sampling noise, not tuning noise, so treat differences under about 0.03 as noise. The last column "
+        "refits with the final model's own hyperparameters instead; it is biased towards the final set and is "
+        "shown only to make that bias visible."
     )
     w("")
     w(
         table(
-            ["Change", "Validation PR-AUC", "Change vs final", "95% interval", "Reading"],
-            [["Final feature set", num(v["pr_auc"]), "", "", ""]]
+            [
+                "Change",
+                "Validation PR-AUC (re-tuned)",
+                "Change vs final",
+                "95% interval",
+                "Reading",
+                "With final's hyperparameters",
+            ],
+            [["Final feature set", num(v["pr_auc"]), "", "", "", num(v["pr_auc"])]]
             + [
                 [
                     a["label"],
@@ -471,6 +481,7 @@ def render_model_card(bundle: Path) -> str:
                     f"{a['change_vs_final']['diff']:+.3f}",
                     f"{a['change_vs_final']['ci_low']:+.3f} to {a['change_vs_final']['ci_high']:+.3f}",
                     diff_phrase(a["change_vs_final"], "helps", "hurts"),
+                    num(a.get("fixed_params_val_pr_auc")),
                 ]
                 for a in m["ablations"]
             ],
@@ -503,8 +514,13 @@ def render_model_card(bundle: Path) -> str:
                 else ("passes" if g["passes_80_rule"] else "**fails**")
             )
             w("")
+            ci_txt = (
+                f" (95% CI {g['min_max_ratio_ci'][0]:.2f}–{g['min_max_ratio_ci'][1]:.2f})"
+                if g.get("min_max_ratio_ci")
+                else ""
+            )
             w(
-                f"**{label}:** lowest/highest referral ratio {num(g['min_max_ratio'])}, {verdict} the 80% rule. Reference group: {g['reference_group']}."
+                f"**{label}:** lowest/highest referral ratio {num(g['min_max_ratio'])}{ci_txt}, {verdict} the 80% rule. Reference group: {g['reference_group']}."
             )
             w("")
             w(
@@ -536,6 +552,39 @@ def render_model_card(bundle: Path) -> str:
                     ],
                 )
             )
+    w("")
+    w("### What drives the SIU referral gaps")
+    w("")
+    w(
+        "Average contribution of each feature (log-odds) for the most- and least-referred judged group of each "
+        "attribute; the features with the largest positive gap explain most of the difference."
+    )
+    for attr, label in (
+        ("age_band", "Age band"),
+        ("sex", "Sex"),
+        ("marital_status", "Marital status"),
+    ):
+        drivers = fair["siu_referral"][attr].get("gap_drivers") or []
+        if not drivers:
+            continue
+        d0 = drivers[0]
+        w("")
+        w(f"**{label}** ({d0['more_referred_group']} vs {d0['less_referred_group']}):")
+        w("")
+        w(
+            table(
+                ["Feature", d0["more_referred_group"], d0["less_referred_group"], "Gap"],
+                [
+                    [
+                        f"`{d['feature']}`",
+                        num(d["mean_contribution_more_referred"]),
+                        num(d["mean_contribution_less_referred"]),
+                        f"{d['gap']:+.3f}",
+                    ]
+                    for d in drivers
+                ],
+            )
+        )
     pc = fair["proxy_check"]
     w("")
     w(
@@ -550,8 +599,9 @@ def render_model_card(bundle: Path) -> str:
     w("")
     w(
         "Reasons come from exact TreeSHAP contributions computed by the booster itself (log-odds, before "
-        "calibration), summed per source feature. The app shows the top three that push risk up, as sentences. "
-        "Average absolute contribution on the test period:"
+        "calibration), summed per source feature. Coverage and vehicle category are summed together and shown "
+        'as one sentence ("All-perils (comprehensive) policy on a sedan"), because the two are tangled in this '
+        "data. The app shows the top three that push risk up. Average absolute contribution on the test period:"
     )
     w("")
     w(
@@ -579,6 +629,12 @@ def render_model_card(bundle: Path) -> str:
     w("")
     w(
         f"- Small numbers: {s['val']['fraud']} fraud cases in validation and {t['fraud']} in test, so every metric has a wide interval."
+    )
+    w(
+        f"- Tuning noise: the selected {fam} configuration scored {num(v['pr_auc'])} on validation and "
+        f"{num(t['pr_auc']['value'])} on test. With this few positives, the tuner partly selects for validation "
+        "noise; the test number is the one to trust, and the final model's lead over the logistic baseline is "
+        f"{diff_phrase(diff, 'real but small', 'negative')}."
     )
     w(
         "- The fraud label swings between quarters and looks immature for the latest claims; the test period includes some of them."

@@ -160,3 +160,22 @@ def test_model_card_renders_from_bundle(trained: dict[str, Any]) -> None:
     ):
         assert heading in card
     assert "{" not in card.split("```json")[0]  # no unrendered placeholders before the params block
+
+
+def test_grouped_reason_replaces_its_members(trained: dict[str, Any], dated: pd.DataFrame) -> None:
+    model = load_bundle(trained["bundle"])
+    features = trained["metrics"]["model"]["features"]
+    records = to_records(dated.head(300), features)
+    for r in model.score(records):
+        names = [reason.feature for reason in r.reasons]
+        assert "BasePolicy" not in names and "VehicleCategory" not in names
+        for reason in r.reasons:
+            if reason.feature == "coverage_and_vehicle":
+                assert set(reason.value) == {"BasePolicy", "VehicleCategory"}
+                assert " on a " in reason.sentence
+
+
+def test_fairness_report_has_intervals_and_drivers(trained: dict[str, Any]) -> None:
+    fair = json.loads((trained["bundle"] / "fairness.json").read_text())
+    sex = fair["siu_referral"]["sex"]
+    assert "min_max_ratio_ci" in sex and "gap_drivers" in sex
