@@ -1,0 +1,55 @@
+[project]
+name = "insurance-claims-triage-app"
+version = "0.1.0"
+description = "Insurance Claims Triage App: a fraud triage workspace for an auto insurer's claims team"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "model-runtime",
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "pandera>=0.20",
+    "scikit-learn>=1.5",
+    "scipy>=1.13",
+    "xgboost>=2.1",
+    "lightgbm>=4.5",
+    "optuna>=4.0",
+    "shap>=0.46",
+    "mlflow>=2.17",
+    "matplotlib>=3.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "pandas-stubs>=2.2",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/model_runtime"]
+
+[tool.uv.sources]
+model-runtime = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["ml/tests", "packages/model_runtime/tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["E501", "RUF001", "RUF002", "RUF003"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+exclude = ["ml/tests/", "packages/model_runtime/tests/"]
