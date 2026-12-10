@@ -118,3 +118,19 @@ def test_make_groups_rare_values_as_other() -> None:
     other = enc.columns.index("Make__Other")
     assert x[0, other] == 1 and x[2, other] == 1 and x[1, other] == 0
     assert np.allclose(x.sum(axis=1), 1)
+
+
+def test_coverage_and_vehicle_are_shown_as_one_sentence() -> None:
+    train = synthetic_dataset(300)
+    enc = build_encoder(CANDIDATE_FEATURES, train, min_make_rows=5)
+    templates = ReasonTemplates(reason_templates(enc))
+    [group] = templates.groups
+    assert set(group.features) == {"BasePolicy", "VehicleCategory"}
+    for base in CATEGORIES["BasePolicy"]:
+        for vehicle in CATEGORIES["VehicleCategory"]:
+            s = group.sentence({"BasePolicy": base, "VehicleCategory": vehicle})
+            assert s[0].isupper() and " on a " in s
+    assert (
+        group.sentence({"BasePolicy": "All Perils", "VehicleCategory": "Sedan"})
+        == "All-perils (comprehensive) policy on a sedan"
+    )

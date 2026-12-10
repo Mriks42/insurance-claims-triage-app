@@ -237,6 +237,29 @@ REASONS: dict[str, dict[str, Any]] = {
 }
 
 
+# Coverage and vehicle category are tangled in this data ("Sport" is 93% liability-only), and
+# "Vehicle is a sedan" on its own isn't a useful reason, so they are shown as one sentence.
+REASON_GROUPS: list[dict[str, Any]] = [
+    {
+        "name": "coverage_and_vehicle",
+        "features": ["BasePolicy", "VehicleCategory"],
+        "phrases": {
+            "BasePolicy": {
+                "All Perils": "All-perils (comprehensive) policy",
+                "Collision": "Collision policy",
+                "Liability": "Liability-only policy",
+            },
+            "VehicleCategory": {
+                "Sedan": "on a sedan",
+                "Sport": "on a sports car",
+                "Utility": "on a utility vehicle (SUV or truck)",
+            },
+        },
+        "template": "{BasePolicy} {VehicleCategory}",
+    }
+]
+
+
 def make_categories(train: pd.DataFrame, min_rows: int) -> list[str]:
     counts = train["Make"].value_counts()
     kept = sorted(str(m) for m, n in counts.items() if n >= min_rows)
@@ -308,7 +331,9 @@ def reason_templates(encoder: Encoder) -> dict[str, Any]:
                 if c != "Other"
             }
         features[f.name] = t
-    return {"features": features, "display": {"Make": MAKE_DISPLAY}}
+    names = {f.name for f in encoder.features}
+    groups = [g for g in REASON_GROUPS if set(g["features"]) <= names]
+    return {"features": features, "groups": groups, "display": {"Make": MAKE_DISPLAY}}
 
 
 def to_records(df: pd.DataFrame, features: Iterable[str]) -> list[dict[str, Any]]:

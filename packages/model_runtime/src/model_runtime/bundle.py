@@ -23,7 +23,7 @@ from model_runtime.models import (
     XGBoostModel,
     sigmoid,
 )
-from model_runtime.reasons import ReasonTemplates
+from model_runtime.reasons import ReasonGroup, ReasonTemplates
 
 MODEL_FILES = {"xgboost": "model.json", "lightgbm": "model.txt", "logistic": "model_logistic.json"}
 TIERS = ("high", "medium", "low")
@@ -138,6 +138,13 @@ class ScoringModel:
         self.similarity = similarity
         self.top_reasons = top_reasons
         self._groups = encoder.column_groups()
+        # reason units: grouped features become one sentence, the rest stay one per feature
+        names = set(encoder.feature_names)
+        grouped = [g for g in reasons.groups if set(g.features) <= names]
+        in_group = {f for g in grouped for f in g.features}
+        self._units: list[tuple[str, tuple[str, ...], ReasonGroup | None]] = [
+            (g.name, g.features, g) for g in grouped
+        ] + [(f, (f,), None) for f in encoder.feature_names if f not in in_group]
 
     # --- pieces -----------------------------------------------------------------------
     def encode(self, records: Sequence[Mapping[str, Any]]) -> np.ndarray:
@@ -176,18 +183,28 @@ class ScoringModel:
         tiers = self.tier_of(margin)
         pct = self.percentile_of(margin)
         per_feature = self.feature_contributions(x)
+        per_unit = {
+            name: np.sum([per_feature[m] for m in members], axis=0)
+            for name, members, _ in self._units
+        }
+        unit_info = {name: (members, group) for name, members, group in self._units}
         vectors = self.similarity.transform(x)
         out: list[ScoreResult] = []
         for i, rec in enumerate(records):
             positives = sorted(
-                ((name, float(v[i])) for name, v in per_feature.items() if v[i] > 1e-9),
+                ((name, float(v[i])) for name, v in per_unit.items() if v[i] > 1e-9),
                 key=lambda kv: kv[1],
                 reverse=True,
             )[: self.top_reasons]
-            reasons = [
-                Reason(name, rec.get(name), self.reasons.sentence(name, rec.get(name)), c)
-                for name, c in positives
-            ]
+            reasons = []
+            for name, c in positives:
+                members, group = unit_info[name]
+                if group is None:
+                    value = rec.get(name)
+                    reasons.append(Reason(name, value, self.reasons.sentence(name, value), c))
+                else:
+                    values = {m: rec.get(m) for m in members}
+                    reasons.append(Reason(name, values, group.sentence(values), c))
             out.append(
                 ScoreResult(
                     risk_score=float(prob[i]),

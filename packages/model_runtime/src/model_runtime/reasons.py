@@ -9,13 +9,42 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
+
+
+@dataclass(frozen=True)
+class ReasonGroup:
+    """Features that describe one fact and are shown as a single sentence.
+
+    Their contributions are summed, e.g. coverage and vehicle category become
+    "All-perils (comprehensive) policy on a sedan".
+    """
+
+    name: str
+    features: tuple[str, ...]
+    phrases: dict[str, dict[str, str]]
+    template: str
+
+    @staticmethod
+    def from_dict(d: Mapping[str, Any]) -> ReasonGroup:
+        return ReasonGroup(
+            name=d["name"],
+            features=tuple(d["features"]),
+            phrases={k: dict(v) for k, v in d["phrases"].items()},
+            template=d["template"],
+        )
+
+    def sentence(self, values: Mapping[str, Any]) -> str:
+        parts = {f: self.phrases[f][str(values[f])] for f in self.features}
+        return self.template.format(**parts)
 
 
 class ReasonTemplates:
     def __init__(self, spec: Mapping[str, Any]):
         self.features: dict[str, Any] = dict(spec["features"])
         self.display: dict[str, dict[str, str]] = dict(spec.get("display", {}))
+        self.groups: list[ReasonGroup] = [ReasonGroup.from_dict(g) for g in spec.get("groups", [])]
 
     def has(self, feature: str) -> bool:
         return feature in self.features
