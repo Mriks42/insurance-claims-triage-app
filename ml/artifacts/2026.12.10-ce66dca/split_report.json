@@ -1,0 +1,42 @@
+{
+  "total_rows": 15419,
+  "basis": "filed_date",
+  "splits": {
+    "train": {
+      "start": "1994-01-03",
+      "end": "1995-12-08",
+      "rows": 10797,
+      "share": 0.7002,
+      "fraud": 657,
+      "fraud_rate": 0.0609
+    },
+    "val": {
+      "start": "1995-12-09",
+      "end": "1996-06-21",
+      "rows": 2318,
+      "share": 0.1503,
+      "fraud": 128,
+      "fraud_rate": 0.0552
+    },
+    "test": {
+      "start": "1996-06-24",
+      "end": "1997-11-05",
+      "rows": 2304,
+      "share": 0.1494,
+      "fraud": 138,
+      "fraud_rate": 0.0599
+    }
+  },
+  "dropped_rows": 1,
+  "gap_summary": {
+    "negative_gaps_clipped": 1221,
+    "negative_gaps_same_week": 1183,
+    "filed_following_year": 528,
+    "share_same_month": 0.74207147026396,
+    "share_next_month": 0.20824956222841948,
+    "gap_median_days": 4.0,
+    "gap_p90_days": 24.0,
+    "gap_p99_days": 134.63999999999942,
+    "gap_max_days": 361
+  }
+}

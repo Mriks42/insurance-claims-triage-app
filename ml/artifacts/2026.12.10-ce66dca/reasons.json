@@ -1,0 +1,233 @@
+{
+  "features": {
+    "Fault": {
+      "values": {
+        "Policy Holder": "Policyholder was at fault",
+        "Third Party": "Other driver was at fault"
+      }
+    },
+    "BasePolicy": {
+      "values": {
+        "All Perils": "All-perils (comprehensive) policy",
+        "Collision": "Collision policy",
+        "Liability": "Liability-only policy"
+      }
+    },
+    "VehicleCategory": {
+      "values": {
+        "Sedan": "Vehicle is a sedan",
+        "Sport": "Vehicle is a sports car",
+        "Utility": "Vehicle is a utility vehicle (SUV or truck)"
+      }
+    },
+    "VehiclePrice": {
+      "values": {
+        "less than 20000": "Vehicle valued under $20,000",
+        "20000 to 29000": "Vehicle valued $20,000 to $29,000",
+        "30000 to 39000": "Vehicle valued $30,000 to $39,000",
+        "40000 to 59000": "Vehicle valued $40,000 to $59,000",
+        "60000 to 69000": "Vehicle valued $60,000 to $69,000",
+        "more than 69000": "Vehicle valued over $69,000"
+      }
+    },
+    "Make": {
+      "values": {
+        "Accura": "Vehicle make ({display}) has had more confirmed fraud than average",
+        "Chevrolet": "Vehicle make ({display}) has had more confirmed fraud than average",
+        "Dodge": "Vehicle make ({display}) has had more confirmed fraud than average",
+        "Ford": "Vehicle make ({display}) has had more confirmed fraud than average",
+        "Honda": "Vehicle make ({display}) has had more confirmed fraud than average",
+        "Mazda": "Vehicle make ({display}) has had more confirmed fraud than average",
+        "Mercury": "Vehicle make ({display}) has had more confirmed fraud than average",
+        "Pontiac": "Vehicle make ({display}) has had more confirmed fraud than average",
+        "Saab": "Vehicle make ({display}) has had more confirmed fraud than average",
+        "Toyota": "Vehicle make ({display}) has had more confirmed fraud than average",
+        "VW": "Vehicle make ({display}) has had more confirmed fraud than average"
+      },
+      "default": "Less common vehicle make ({display})"
+    },
+    "AgeOfVehicle": {
+      "values": {
+        "new": "Vehicle is new",
+        "2 years": "Vehicle is 2 years old",
+        "3 years": "Vehicle is 3 years old",
+        "4 years": "Vehicle is 4 years old",
+        "5 years": "Vehicle is 5 years old",
+        "6 years": "Vehicle is 6 years old",
+        "7 years": "Vehicle is 7 years old",
+        "more than 7": "Vehicle is more than 7 years old"
+      }
+    },
+    "Deductible": {
+      "ranges": [
+        {
+          "max": 400,
+          "text": "Lower deductible than most policies (${value})"
+        },
+        {
+          "min": 400,
+          "max": 401,
+          "text": "Standard $400 deductible"
+        },
+        {
+          "min": 401,
+          "text": "Higher deductible than most policies (${value})"
+        }
+      ],
+      "missing": "Deductible not on record"
+    },
+    "Days_Policy_Accident": {
+      "values": {
+        "none": "Policy start date is not on record",
+        "1 to 7": "Accident happened within 7 days of the policy starting",
+        "8 to 15": "Accident happened 8 to 15 days after the policy started",
+        "15 to 30": "Accident happened 15 to 30 days after the policy started",
+        "more than 30": "Accident happened more than 30 days after the policy started"
+      }
+    },
+    "Days_Policy_Claim": {
+      "values": {
+        "none": "Policy start date is not on record",
+        "1 to 7": "Claim filed within 7 days of the policy starting",
+        "8 to 15": "Claim filed 8 to 15 days after the policy started",
+        "15 to 30": "Claim filed 15 to 30 days after the policy started",
+        "more than 30": "Claim filed more than 30 days after the policy started"
+      }
+    },
+    "PastNumberOfClaims": {
+      "values": {
+        "none": "No previous claims on record",
+        "1": "One previous claim on record",
+        "2 to 4": "2 to 4 previous claims on record",
+        "more than 4": "More than 4 previous claims on record"
+      }
+    },
+    "AddressChange_Claim": {
+      "values": {
+        "under 6 months": "Address changed less than 6 months before the claim",
+        "1 year": "Address changed about a year before the claim",
+        "2 to 3 years": "Address changed 2 to 3 years before the claim",
+        "4 to 8 years": "Address changed 4 to 8 years before the claim",
+        "no change": "No address change on record"
+      }
+    },
+    "NumberOfCars": {
+      "values": {
+        "1 vehicle": "Policy covers 1 vehicle",
+        "2 vehicles": "Policy covers 2 vehicles",
+        "3 to 4": "Policy covers 3 to 4 vehicles",
+        "5 to 8": "Policy covers 5 to 8 vehicles",
+        "more than 8": "Policy covers more than 8 vehicles"
+      }
+    },
+    "AgentType": {
+      "values": {
+        "External": "Policy sold through an external agent",
+        "Internal": "Policy sold through an internal agent"
+      }
+    },
+    "PoliceReportFiled": {
+      "values": {
+        "No": "No police report filed",
+        "Yes": "Police report filed"
+      }
+    },
+    "WitnessPresent": {
+      "values": {
+        "No": "No witness at the scene",
+        "Yes": "Witness at the scene"
+      }
+    },
+    "AccidentArea": {
+      "values": {
+        "Rural": "Accident happened in a rural area",
+        "Urban": "Accident happened in an urban area"
+      }
+    },
+    "Age": {
+      "ranges": [
+        {
+          "max": 25,
+          "text": "Policyholder is under 25"
+        },
+        {
+          "min": 25,
+          "max": 35,
+          "text": "Policyholder is 25 to 34"
+        },
+        {
+          "min": 35,
+          "max": 50,
+          "text": "Policyholder is 35 to 49"
+        },
+        {
+          "min": 50,
+          "max": 65,
+          "text": "Policyholder is 50 to 64"
+        },
+        {
+          "min": 65,
+          "text": "Policyholder is 65 or older"
+        }
+      ],
+      "missing": "Policyholder's age is not on file",
+      "missing_values": [
+        0
+      ]
+    },
+    "claim_gap_days": {
+      "ranges": [
+        {
+          "max": 7,
+          "text": "Claim filed within a week of the accident"
+        },
+        {
+          "min": 7,
+          "max": 14,
+          "text": "Claim filed about a week after the accident"
+        },
+        {
+          "min": 14,
+          "max": 56,
+          "text": "Claim filed {weeks} weeks after the accident"
+        },
+        {
+          "min": 56,
+          "text": "Claim filed {months} months after the accident"
+        }
+      ],
+      "missing": "Accident or filing date not on record"
+    }
+  },
+  "groups": [
+    {
+      "name": "coverage_and_vehicle",
+      "features": [
+        "BasePolicy",
+        "VehicleCategory"
+      ],
+      "phrases": {
+        "BasePolicy": {
+          "All Perils": "All-perils (comprehensive) policy",
+          "Collision": "Collision policy",
+          "Liability": "Liability-only policy"
+        },
+        "VehicleCategory": {
+          "Sedan": "on a sedan",
+          "Sport": "on a sports car",
+          "Utility": "on a utility vehicle (SUV or truck)"
+        }
+      },
+      "template": "{BasePolicy} {VehicleCategory}"
+    }
+  ],
+  "display": {
+    "Make": {
+      "Accura": "Acura",
+      "Mecedes": "Mercedes-Benz",
+      "Nisson": "Nissan",
+      "Porche": "Porsche",
+      "VW": "Volkswagen"
+    }
+  }
+}

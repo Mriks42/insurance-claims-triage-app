@@ -1,0 +1,10 @@
+{
+  "high": -1.1101302020485293,
+  "medium": -1.7856841063046403,
+  "basis": "raw model score (log-odds) from out-of-fold predictions over the 4 time folds",
+  "target_shares": {
+    "high": 0.05,
+    "medium": 0.15,
+    "low": 0.8
+  }
+}
