@@ -1,0 +1,77 @@
+"""Time-based split by filed date, with cuts on date boundaries (no date in two splits)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from ml.config import LABEL
+
+SPLITS = ("train", "val", "test")
+
+
+@dataclass(frozen=True)
+class TimeSplit:
+    train: np.ndarray  # row positions into the frame given to time_split
+    val: np.ndarray
+    test: np.ndarray
+    train_end: pd.Timestamp
+    val_end: pd.Timestamp
+
+    def indices(self, name: str) -> np.ndarray:
+        return {"train": self.train, "val": self.val, "test": self.test}[name]
+
+
+def time_split(df: pd.DataFrame, fractions: tuple[float, float] = (0.70, 0.85)) -> TimeSplit:
+    """Train gets the earliest ~70% of claims by filed date, validation the next ~15%, test the rest.
+
+    Each cut is the first filed date at which the cumulative share reaches the fraction;
+    every claim filed on or before that date goes to the earlier split.
+    """
+    if "filed_date" not in df.columns:
+        raise ValueError("filed_date missing; run ml.dates.add_dates first")
+    per_day = df.groupby("filed_date").size().sort_index()
+    cum = per_day.cumsum() / len(df)
+    train_end = pd.Timestamp(cum.index[int(np.argmax(cum.to_numpy() >= fractions[0]))])
+    val_end = pd.Timestamp(cum.index[int(np.argmax(cum.to_numpy() >= fractions[1]))])
+    filed = df["filed_date"].to_numpy()
+    positions = np.arange(len(df))
+    train = positions[filed <= np.datetime64(train_end)]
+    val = positions[(filed > np.datetime64(train_end)) & (filed <= np.datetime64(val_end))]
+    test = positions[filed > np.datetime64(val_end)]
+    return TimeSplit(train=train, val=val, test=test, train_end=train_end, val_end=val_end)
+
+
+def split_report(df: pd.DataFrame, split: TimeSplit) -> dict[str, Any]:
+    total = len(df)
+    report: dict[str, Any] = {"total_rows": total, "basis": "filed_date", "splits": {}}
+    for name in SPLITS:
+        part = df.iloc[split.indices(name)]
+        report["splits"][name] = {
+            "start": part["filed_date"].min().date().isoformat(),
+            "end": part["filed_date"].max().date().isoformat(),
+            "rows": len(part),
+            "share": round(len(part) / total, 4),
+            "fraud": int(part[LABEL].sum()),
+            "fraud_rate": round(float(part[LABEL].mean()), 4),
+        }
+    return report
+
+
+def label_drift(df: pd.DataFrame) -> list[dict[str, Any]]:
+    """Fraud rate by filing quarter (shows the label's instability over time)."""
+    q = df["filed_date"].dt.to_period("Q")
+    out = []
+    for period, grp in df.groupby(q):
+        out.append(
+            {
+                "quarter": str(period),
+                "rows": len(grp),
+                "fraud": int(grp[LABEL].sum()),
+                "fraud_rate": round(float(grp[LABEL].mean()), 4),
+            }
+        )
+    return out
