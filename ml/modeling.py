@@ -12,6 +12,7 @@ import optuna
 import xgboost as xgb
 from model_runtime import Encoder, Standardizer
 from model_runtime.models import (
+    EnsembleModel,
     LightGBMModel,
     LinearLayout,
     LogisticModel,
@@ -33,8 +34,9 @@ LOGISTIC_ALPHA_GRID = [round(float(a), 6) for a in np.logspace(-2, 3, 11)]
 class TunedModel:
     family: str  # logistic | xgboost | lightgbm
     params: dict[str, Any]
-    val_pr_auc: float
+    val_pr_auc: float  # mean PR-AUC across the time folds
     trials: int
+    space: str = "wide"
 
 
 def linear_layout(encoder: Encoder) -> LinearLayout:
@@ -172,39 +174,104 @@ def _suggest_lgb(trial: optuna.Trial) -> dict[str, Any]:
     }
 
 
+def _suggest_xgb_constrained(trial: optuna.Trial) -> dict[str, Any]:
+    """Slower learning, shallower trees, more regularisation: harder to fit validation noise."""
+    return {
+        "num_boost_round": trial.suggest_int("num_boost_round", 100, 1500, log=True),
+        "eta": trial.suggest_float("eta", 0.01, 0.1, log=True),
+        "max_depth": trial.suggest_int("max_depth", 2, 5),
+        "min_child_weight": trial.suggest_float("min_child_weight", 5.0, 100.0, log=True),
+        "subsample": trial.suggest_float("subsample", 0.6, 0.9),
+        "colsample_bytree": trial.suggest_float("colsample_bytree", 0.5, 0.9),
+        "lambda": trial.suggest_float("lambda", 1.0, 50.0, log=True),
+        "alpha": trial.suggest_float("alpha", 1e-3, 5.0, log=True),
+        "gamma": trial.suggest_float("gamma", 0.0, 3.0),
+        "scale_pos_weight": trial.suggest_float("scale_pos_weight", 1.0, 8.0, log=True),
+    }
+
+
+def _suggest_lgb_constrained(trial: optuna.Trial) -> dict[str, Any]:
+    return {
+        "num_boost_round": trial.suggest_int("num_boost_round", 100, 1500, log=True),
+        "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.1, log=True),
+        "num_leaves": trial.suggest_int("num_leaves", 4, 31, log=True),
+        "min_data_in_leaf": trial.suggest_int("min_data_in_leaf", 30, 300, log=True),
+        "feature_fraction": trial.suggest_float("feature_fraction", 0.5, 0.9),
+        "bagging_fraction": trial.suggest_float("bagging_fraction", 0.6, 0.9),
+        "lambda_l2": trial.suggest_float("lambda_l2", 1.0, 50.0, log=True),
+        "lambda_l1": trial.suggest_float("lambda_l1", 1e-3, 5.0, log=True),
+        "min_gain_to_split": trial.suggest_float("min_gain_to_split", 0.0, 1.0),
+        "scale_pos_weight": trial.suggest_float("scale_pos_weight", 1.0, 8.0, log=True),
+    }
+
+
+SPACES: dict[str, dict[str, Callable[[optuna.Trial], dict[str, Any]]]] = {
+    "wide": {"xgboost": _suggest_xgb, "lightgbm": _suggest_lgb},
+    "constrained": {"xgboost": _suggest_xgb_constrained, "lightgbm": _suggest_lgb_constrained},
+}
+
+
+@dataclass
+class Fold:
+    x_train: np.ndarray
+    y_train: np.ndarray
+    x_val: np.ndarray
+    y_val: np.ndarray
+
+
+def cv_margins(
+    family: str, params: dict[str, Any], folds: list[Fold], seed: int, encoder: Encoder
+) -> list[np.ndarray]:
+    """Validation-window scores for each fold, from a model trained on that fold's past."""
+    return [fit(family, f.x_train, f.y_train, params, seed, encoder).margin(f.x_val) for f in folds]
+
+
+def cv_score(folds: list[Fold], margins: list[np.ndarray]) -> float:
+    """Mean PR-AUC over the folds' validation windows."""
+    return float(
+        np.mean([average_precision_score(f.y_val, m) for f, m in zip(folds, margins, strict=True)])
+    )
+
+
 def tune(
     family: str,
-    x_train: np.ndarray,
-    y_train: np.ndarray,
-    x_val: np.ndarray,
-    y_val: np.ndarray,
+    folds: list[Fold],
     encoder: Encoder,
     *,
     trials: int,
     seed: int,
-    on_trial: Callable[[str, int, float], None] | None = None,
+    space: str = "wide",
 ) -> TunedModel:
+    """Tune on the mean PR-AUC across time folds (a single fold reproduces one-split tuning)."""
     if family == "logistic":
-        layout = linear_layout(encoder)
         best: tuple[float, float] | None = None
         for a in LOGISTIC_ALPHA_GRID:
-            m = fit_logistic(x_train, y_train, {"alpha": a}, seed, layout)
-            score = float(average_precision_score(y_val, m.margin(x_val)))
+            score = cv_score(folds, cv_margins("logistic", {"alpha": a}, folds, seed, encoder))
             if best is None or score > best[1]:
                 best = (a, score)
         assert best is not None
-        return TunedModel("logistic", {"alpha": best[0]}, best[1], len(LOGISTIC_ALPHA_GRID))
+        return TunedModel("logistic", {"alpha": best[0]}, best[1], len(LOGISTIC_ALPHA_GRID), "grid")
 
-    suggest = _suggest_xgb if family == "xgboost" else _suggest_lgb
+    suggest = SPACES[space][family]
 
     def objective(trial: optuna.Trial) -> float:
         params = suggest(trial)
-        model = fit(family, x_train, y_train, params, seed, encoder)
-        score = float(average_precision_score(y_val, model.margin(x_val)))
-        if on_trial:
-            on_trial(family, trial.number, score)
-        return score
+        return cv_score(folds, cv_margins(family, params, folds, seed, encoder))
 
     study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=seed))
     study.optimize(objective, n_trials=trials, n_jobs=1)
-    return TunedModel(family, dict(study.best_params), float(study.best_value), trials)
+    return TunedModel(family, dict(study.best_params), float(study.best_value), trials, space)
+
+
+def fit_ensemble(
+    components: list[tuple[str, dict[str, Any]]],
+    x: np.ndarray,
+    y: np.ndarray,
+    seed: int,
+    encoder: Encoder,
+) -> EnsembleModel:
+    """Equal-weight average of the components' log-odds."""
+    w = 1.0 / len(components)
+    return EnsembleModel(
+        [(fam, w, fit(fam, x, y, params, seed, encoder)) for fam, params in components]
+    )

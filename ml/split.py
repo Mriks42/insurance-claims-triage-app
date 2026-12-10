@@ -75,3 +75,46 @@ def label_drift(df: pd.DataFrame) -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+def rolling_folds(
+    dev: pd.DataFrame, n_chunks: int = 8, n_folds: int = 4
+) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Expanding-window folds inside the development period (train + validation).
+
+    The period is cut into ``n_chunks`` equal-sized, date-aligned chunks. Fold k trains on
+    every chunk before chunk k and validates on chunk k, for the last ``n_folds`` chunks, so
+    each fold's training data is strictly earlier than its validation data.
+    """
+    per_day = dev.groupby("filed_date").size().sort_index()
+    cum = (per_day.cumsum() / len(dev)).to_numpy()
+    days = per_day.index.to_numpy()
+    cuts = [days[int(np.argmax(cum >= k / n_chunks))] for k in range(1, n_chunks)]
+    filed = dev["filed_date"].to_numpy()
+    chunk = np.searchsorted(np.asarray(cuts), filed, side="left")
+    positions = np.arange(len(dev))
+    return [
+        (positions[chunk < k], positions[chunk == k]) for k in range(n_chunks - n_folds, n_chunks)
+    ]
+
+
+def fold_report(
+    dev: pd.DataFrame, folds: list[tuple[np.ndarray, np.ndarray]]
+) -> list[dict[str, Any]]:
+    out = []
+    for i, (tr, va) in enumerate(folds, start=1):
+        t, v = dev.iloc[tr], dev.iloc[va]
+        out.append(
+            {
+                "fold": i,
+                "train_start": t["filed_date"].min().date().isoformat(),
+                "train_end": t["filed_date"].max().date().isoformat(),
+                "train_rows": len(t),
+                "train_fraud": int(t[LABEL].sum()),
+                "val_start": v["filed_date"].min().date().isoformat(),
+                "val_end": v["filed_date"].max().date().isoformat(),
+                "val_rows": len(v),
+                "val_fraud": int(v[LABEL].sum()),
+            }
+        )
+    return out

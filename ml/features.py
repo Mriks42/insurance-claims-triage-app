@@ -51,6 +51,47 @@ CANDIDATE_FEATURES: tuple[str, ...] = (
     "claim_gap_days",
 )
 
+# Derived yes/no flags that mirror guideline red flags. Each reads as one reason, and the
+# runtime computes it from the raw inputs, so training and serving can't disagree.
+FLAGS: dict[str, dict[str, Any]] = {
+    "policy_under_30_days": {
+        "rule": {
+            "any": [
+                {"feature": "Days_Policy_Accident", "in": ["1 to 7", "8 to 15", "15 to 30"]},
+                {"feature": "Days_Policy_Claim", "in": ["1 to 7", "8 to 15", "15 to 30"]},
+            ]
+        },
+        "yes": "Accident or claim within 30 days of the policy starting",
+        "no": "Policy was more than 30 days old at the accident and the claim",
+    },
+    "recent_address_change": {
+        "rule": {"feature": "AddressChange_Claim", "in": ["under 6 months", "1 year"]},
+        "yes": "Address changed within a year before the claim",
+        "no": "No address change in the year before the claim",
+    },
+    "at_fault_no_police_report": {
+        "rule": {
+            "all": [
+                {"feature": "Fault", "in": ["Policy Holder"]},
+                {"feature": "PoliceReportFiled", "in": ["No"]},
+            ]
+        },
+        "yes": "Policyholder at fault with no police report filed",
+        "no": "Not an at-fault claim without a police report",
+    },
+    "high_value_liability_only": {
+        "rule": {
+            "all": [
+                {"feature": "VehiclePrice", "in": ["60000 to 69000", "more than 69000"]},
+                {"feature": "BasePolicy", "in": ["Liability"]},
+            ]
+        },
+        "yes": "Vehicle valued over $60,000 with liability-only cover",
+        "no": "Not a high-value vehicle on liability-only cover",
+    },
+}
+FLAG_NAMES: tuple[str, ...] = tuple(FLAGS)
+
 MAKE_DISPLAY = {
     "Accura": "Acura",
     "Mecedes": "Mercedes-Benz",
@@ -267,6 +308,15 @@ def make_categories(train: pd.DataFrame, min_rows: int) -> list[str]:
 
 
 def feature_spec(name: str, *, make_categories: Sequence[str] | None = None) -> FeatureSpec:
+    if name in FLAGS:
+        return FeatureSpec(
+            name=name,
+            kind="flag",
+            columns=(f"{name}__Yes",),
+            positive="Yes",
+            negative="No",
+            rule=FLAGS[name]["rule"],
+        )
     if name in BINARY:
         pos, neg = BINARY[name]
         return FeatureSpec(
@@ -321,6 +371,9 @@ def build_encoder(features: Iterable[str], train: pd.DataFrame, min_make_rows: i
 def reason_templates(encoder: Encoder) -> dict[str, Any]:
     features: dict[str, Any] = {}
     for f in encoder.features:
+        if f.name in FLAGS:
+            features[f.name] = {"values": {"Yes": FLAGS[f.name]["yes"], "No": FLAGS[f.name]["no"]}}
+            continue
         if f.name not in REASONS:
             raise KeyError(f"Feature {f.name} has no plain-English sentence and cannot ship")
         t = dict(REASONS[f.name])

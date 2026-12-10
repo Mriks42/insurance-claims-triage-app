@@ -13,7 +13,13 @@ from typing import Any
 import numpy as np
 from model_runtime import Calibrator, Encoder, Standardizer, sha256_file
 from model_runtime.bundle import MODEL_FILES
-from model_runtime.models import LightGBMModel, LogisticModel, MarginModel, XGBoostModel
+from model_runtime.models import (
+    EnsembleModel,
+    LightGBMModel,
+    LogisticModel,
+    MarginModel,
+    XGBoostModel,
+)
 
 from ml.config import REPO_ROOT
 
@@ -90,6 +96,15 @@ def _json_default(o: Any) -> Any:
     raise TypeError(f"Not JSON serialisable: {type(o)}")
 
 
+def _save_model(model: MarginModel, path: Path) -> None:
+    if isinstance(model, (XGBoostModel, LightGBMModel)):
+        model.booster.save_model(str(path))
+    elif isinstance(model, LogisticModel):
+        _dump(path, model.to_dict())
+    else:
+        raise TypeError(type(model))
+
+
 def write_bundle(
     out_dir: Path,
     *,
@@ -110,13 +125,18 @@ def write_bundle(
     (out_dir / "plots").mkdir(parents=True)
 
     model_type = model.model_type
-    model_path = out_dir / MODEL_FILES[model_type]
-    if isinstance(model, (XGBoostModel, LightGBMModel)):
-        model.booster.save_model(str(model_path))
-    elif isinstance(model, LogisticModel):
-        _dump(model_path, model.to_dict())
+    if isinstance(model, EnsembleModel):
+        components = []
+        for i, (family, weight, component) in enumerate(model.components, start=1):
+            name = f"component_{i}_{MODEL_FILES[family]}"
+            _save_model(component, out_dir / name)
+            components.append({"family": family, "weight": weight, "file": name})
+        _dump(
+            out_dir / "ensemble.json",
+            {"combine": "weighted mean of log-odds", "components": components},
+        )
     else:
-        raise TypeError(type(model))
+        _save_model(model, out_dir / MODEL_FILES[model_type])
 
     _dump(out_dir / "preprocessing.json", {**encoder.to_spec(), "similarity": similarity.to_dict()})
     _dump(out_dir / "calibration.json", calibrator.to_dict())
