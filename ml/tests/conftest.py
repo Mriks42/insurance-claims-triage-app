@@ -20,6 +20,7 @@ def tiny_config(tmp: Path, csv: Path, version: str = "test") -> TrainConfig:
         artifacts_dir=tmp / "artifacts",
         model_card_path=None,
         mlruns_dir=None,
+        test_log_path=None,
         optuna_trials=3,
         bootstrap=50,
         random_split_seeds=(0,),

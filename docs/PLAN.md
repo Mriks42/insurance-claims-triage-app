@@ -130,6 +130,8 @@ docs/                    PLAN.md, MODEL_CARD.md, ROADMAP.md, fraud_guidelines/
 
 One command, `python -m ml.train`, with every step deterministic: numpy, Optuna and booster seeds are fixed, threads are fixed, and LightGBM runs with `deterministic=True`. Each run is logged to MLflow in a local SQLite store at `mlruns/mlflow.db` (MLflow 3.x refuses the plain file store by default). The model card is **generated from `metrics.json`**, so no number is typed by hand.
 
+> **Changed after the first M1 review (approved 2026-12-10):** the first model scored test PR-AUC 0.153. Tuning on one validation split chased noise, so tuning moved to 4 rolling time folds inside train + validation. Three changes (a constrained search, guideline flags, an XGBoost + LightGBM average) are adopted only if their gain clears noise. The final model is refit on train + validation, which reverses Q9. Calibration and tiers come from the out-of-fold scores. Every test-period evaluation is logged in `ml/test_evaluations.json`. The rest of §4 describes the original plan.
+
 ### 4.1 Validation (Pandera)
 
 The schema checks the allowed values of every categorical, the ranges of `Age` (0 or 16–80), the week (1–5) and the year, and that the label is binary. A data-issues report lists each issue in §1.2 with row counts. `Age == 0` becomes `NaN`, and `AgeOfPolicyHolder = "16 to 17"` is treated as not recorded.
