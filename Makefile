@@ -1,10 +1,11 @@
-.PHONY: help install train train-fast model-card test test-ml lint format typecheck
+.PHONY: help install train train-fast model-card leakage-audit test test-ml lint format typecheck
 
 help:
 	@echo "make install     install Python dependencies (uv)"
 	@echo "make train       train the fraud model, write ml/artifacts/<version>/ and docs/MODEL_CARD.md"
 	@echo "make train-fast  quick end-to-end dry run (temp dir only)"
 	@echo "make model-card  re-render docs/MODEL_CARD.md from ml/artifacts/LATEST"
+	@echo "make leakage-audit  rerun the PolicyNumber / related-claims leakage audit (docs/LEAKAGE_AUDIT.md)"
 	@echo "make test        run all Python tests"
 	@echo "make lint        ruff lint + format check; make typecheck runs mypy"
 
@@ -19,6 +20,9 @@ train-fast:
 
 model-card:
 	uv run python -m ml.report
+
+leakage-audit:
+	uv run python -m ml.leakage
 
 test:
 	uv run pytest -q

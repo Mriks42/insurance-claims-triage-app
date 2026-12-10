@@ -649,7 +649,9 @@ def render_model_card(bundle: Path) -> str:
     w(
         "For context, the earlier capstone project reported test PR-AUC 0.244 (95% CI 0.170–0.327) on a random "
         "80/10/10 split with different features (including calendar fields and supplements); that figure is not "
-        "comparable with the time-split number above."
+        "comparable with the time-split number above. [docs/LEAKAGE_AUDIT.md](LEAKAGE_AUDIT.md) shows why "
+        "random splits with calendar fields are optimistic on this dataset (related claims sit together in "
+        "the file), and that this model's features don't exploit that."
     )
     w("")
     w("## 11. Ablations (time folds)")
