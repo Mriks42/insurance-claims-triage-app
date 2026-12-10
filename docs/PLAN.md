@@ -1,6 +1,6 @@
 # Insurance Claims Triage App: build plan
 
-Status: M0 draft for review. Nothing below M0 has been built yet.
+Status: approved on 2026-12-10 with every default in §13 accepted. M1 (ML pipeline) in progress.
 
 This plan covers what the dataset actually looks like, what the earlier capstone taught us, the architecture, the ML plan, the synthetic claims layer, the database schema, the API, the screens, the milestones, and the risks and open questions. Every open question has a recommended default, so "approve as written" is a valid answer.
 
@@ -107,7 +107,8 @@ apps/scorer/             FastAPI: loads the bundle; /score, /model, /health
 apps/api/                FastAPI: auth, claims, lifecycle, facts panel, team, audit; Alembic migrations
 apps/worker/             job loop: score_claim, generate_brief, generate_description, embed_guidelines
 apps/web/                React + TS + Vite, Tailwind + shadcn/ui, TanStack Query/Table, React Router
-packages/core/           shared Python: settings, SQLAlchemy models, job queue, LLM client, reason sentences
+packages/core/           shared Python: settings, SQLAlchemy models, job queue, LLM client
+packages/model_runtime/  loads a model bundle and scores claims; used by ml/ and apps/scorer so there is one scoring code path
 infra/                   docker-compose.yml, Dockerfiles, Postgres init (roles, pgvector), seed/ and scripts/
 docs/                    PLAN.md, MODEL_CARD.md, ROADMAP.md, fraud_guidelines/
 ```
@@ -127,7 +128,7 @@ docs/                    PLAN.md, MODEL_CARD.md, ROADMAP.md, fraud_guidelines/
 
 ## 4. ML plan (`ml/`, M1)
 
-One command, `python -m ml.train`, with every step deterministic: numpy, Optuna and booster seeds are fixed, threads are fixed, and LightGBM runs with `deterministic=True`. Each run is logged to MLflow (local `mlruns/`; if the installed MLflow no longer supports the file store, a SQLite file inside `mlruns/` instead). The model card is **generated from `metrics.json`**, so no number is typed by hand.
+One command, `python -m ml.train`, with every step deterministic: numpy, Optuna and booster seeds are fixed, threads are fixed, and LightGBM runs with `deterministic=True`. Each run is logged to MLflow in a local SQLite store at `mlruns/mlflow.db` (MLflow 3.x refuses the plain file store by default). The model card is **generated from `metrics.json`**, so no number is typed by hand.
 
 ### 4.1 Validation (Pandera)
 
