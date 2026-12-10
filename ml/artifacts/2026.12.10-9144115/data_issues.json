@@ -1,0 +1,57 @@
+{
+  "schema_failures": [
+    {
+      "column": "DayOfWeekClaimed",
+      "check": "isin(['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'])",
+      "rows": 1,
+      "values": [
+        "0"
+      ]
+    },
+    {
+      "column": "MonthClaimed",
+      "check": "isin(['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])",
+      "rows": 1,
+      "values": [
+        "0"
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "id": "age_zero",
+      "title": "Age = 0 means 'not recorded'",
+      "rows": 320,
+      "detail": "All 320 rows with Age = 0, and only those, are in the '16 to 17' band, so that band was derived from the 0 and is also 'not recorded'. Fraud rate in these rows: 9.7%.",
+      "action": "Age set to missing; AgeOfPolicyHolder '16 to 17' set to missing."
+    },
+    {
+      "id": "no_claim_date",
+      "title": "Claim date missing",
+      "rows": 1,
+      "detail": "MonthClaimed and DayOfWeekClaimed are '0'; the claim cannot be placed in time. PolicyNumber(s): [1517].",
+      "action": "Row dropped before the split."
+    },
+    {
+      "id": "policytype_conflict",
+      "title": "PolicyType and VehicleCategory disagree",
+      "rows": 4987,
+      "detail": "PolicyType is VehicleCategory \u00d7 BasePolicy, but 4987 rows disagree on the vehicle (all 'Sedan - Liability' rows are VehicleCategory 'Sport'). 93% of 'Sport' rows are liability-only.",
+      "action": "PolicyType dropped as redundant; VehicleCategory + BasePolicy used."
+    },
+    {
+      "id": "make_typos",
+      "title": "Misspelled and rare vehicle makes",
+      "rows": 511,
+      "detail": "Typos: Accura \u2192 Acura, Mecedes \u2192 Mercedes-Benz, Nisson \u2192 Nissan, Porche \u2192 Porsche. Rare makes: Nisson (30), BMW (15), Jaguar (6), Porche (5), Mecedes (4), Ferrari (2), Lexus (1).",
+      "action": "Display names corrected; makes rarer than the threshold grouped as 'Other'."
+    },
+    {
+      "id": "low_variation",
+      "title": "Fields that barely vary",
+      "rows": null,
+      "detail": "PoliceReportFiled = No: 97.2%; WitnessPresent = No: 99.4%; AgentType = External: 98.4%; Deductible = 400: 96.2%; Days_Policy_Accident = more than 30: 98.9%",
+      "action": "Kept; their reasons only appear for the rare values."
+    }
+  ]
+}

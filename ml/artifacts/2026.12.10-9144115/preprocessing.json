@@ -1,0 +1,369 @@
+{
+  "features": [
+    {
+      "name": "Fault",
+      "kind": "binary",
+      "columns": [
+        "Fault__Policy_Holder"
+      ],
+      "positive": "Policy Holder",
+      "negative": "Third Party"
+    },
+    {
+      "name": "BasePolicy",
+      "kind": "onehot",
+      "columns": [
+        "BasePolicy__All_Perils",
+        "BasePolicy__Collision",
+        "BasePolicy__Liability"
+      ],
+      "categories": [
+        "All Perils",
+        "Collision",
+        "Liability"
+      ],
+      "other": null
+    },
+    {
+      "name": "VehicleCategory",
+      "kind": "onehot",
+      "columns": [
+        "VehicleCategory__Sedan",
+        "VehicleCategory__Sport",
+        "VehicleCategory__Utility"
+      ],
+      "categories": [
+        "Sedan",
+        "Sport",
+        "Utility"
+      ],
+      "other": null
+    },
+    {
+      "name": "VehiclePrice",
+      "kind": "ordinal",
+      "columns": [
+        "VehiclePrice"
+      ],
+      "order": [
+        "less than 20000",
+        "20000 to 29000",
+        "30000 to 39000",
+        "40000 to 59000",
+        "60000 to 69000",
+        "more than 69000"
+      ]
+    },
+    {
+      "name": "Make",
+      "kind": "onehot",
+      "columns": [
+        "Make__Accura",
+        "Make__Chevrolet",
+        "Make__Dodge",
+        "Make__Ford",
+        "Make__Honda",
+        "Make__Mazda",
+        "Make__Mercury",
+        "Make__Pontiac",
+        "Make__Saab",
+        "Make__Toyota",
+        "Make__VW",
+        "Make__Other"
+      ],
+      "categories": [
+        "Accura",
+        "Chevrolet",
+        "Dodge",
+        "Ford",
+        "Honda",
+        "Mazda",
+        "Mercury",
+        "Pontiac",
+        "Saab",
+        "Toyota",
+        "VW",
+        "Other"
+      ],
+      "other": "Other"
+    },
+    {
+      "name": "AgeOfVehicle",
+      "kind": "ordinal",
+      "columns": [
+        "AgeOfVehicle"
+      ],
+      "order": [
+        "new",
+        "2 years",
+        "3 years",
+        "4 years",
+        "5 years",
+        "6 years",
+        "7 years",
+        "more than 7"
+      ]
+    },
+    {
+      "name": "Deductible",
+      "kind": "numeric",
+      "columns": [
+        "Deductible"
+      ],
+      "missing_values": [],
+      "allow_missing": false
+    },
+    {
+      "name": "Days_Policy_Accident",
+      "kind": "ordinal",
+      "columns": [
+        "Days_Policy_Accident"
+      ],
+      "order": [
+        "none",
+        "1 to 7",
+        "8 to 15",
+        "15 to 30",
+        "more than 30"
+      ]
+    },
+    {
+      "name": "Days_Policy_Claim",
+      "kind": "ordinal",
+      "columns": [
+        "Days_Policy_Claim"
+      ],
+      "order": [
+        "none",
+        "1 to 7",
+        "8 to 15",
+        "15 to 30",
+        "more than 30"
+      ]
+    },
+    {
+      "name": "PastNumberOfClaims",
+      "kind": "ordinal",
+      "columns": [
+        "PastNumberOfClaims"
+      ],
+      "order": [
+        "none",
+        "1",
+        "2 to 4",
+        "more than 4"
+      ]
+    },
+    {
+      "name": "AddressChange_Claim",
+      "kind": "ordinal",
+      "columns": [
+        "AddressChange_Claim"
+      ],
+      "order": [
+        "under 6 months",
+        "1 year",
+        "2 to 3 years",
+        "4 to 8 years",
+        "no change"
+      ]
+    },
+    {
+      "name": "NumberOfCars",
+      "kind": "ordinal",
+      "columns": [
+        "NumberOfCars"
+      ],
+      "order": [
+        "1 vehicle",
+        "2 vehicles",
+        "3 to 4",
+        "5 to 8",
+        "more than 8"
+      ]
+    },
+    {
+      "name": "AgentType",
+      "kind": "binary",
+      "columns": [
+        "AgentType__External"
+      ],
+      "positive": "External",
+      "negative": "Internal"
+    },
+    {
+      "name": "PoliceReportFiled",
+      "kind": "binary",
+      "columns": [
+        "PoliceReportFiled__Yes"
+      ],
+      "positive": "Yes",
+      "negative": "No"
+    },
+    {
+      "name": "WitnessPresent",
+      "kind": "binary",
+      "columns": [
+        "WitnessPresent__Yes"
+      ],
+      "positive": "Yes",
+      "negative": "No"
+    },
+    {
+      "name": "AccidentArea",
+      "kind": "binary",
+      "columns": [
+        "AccidentArea__Rural"
+      ],
+      "positive": "Rural",
+      "negative": "Urban"
+    },
+    {
+      "name": "claim_gap_days",
+      "kind": "numeric",
+      "columns": [
+        "claim_gap_days"
+      ],
+      "missing_values": [],
+      "allow_missing": false
+    }
+  ],
+  "columns": [
+    "Fault__Policy_Holder",
+    "BasePolicy__All_Perils",
+    "BasePolicy__Collision",
+    "BasePolicy__Liability",
+    "VehicleCategory__Sedan",
+    "VehicleCategory__Sport",
+    "VehicleCategory__Utility",
+    "VehiclePrice",
+    "Make__Accura",
+    "Make__Chevrolet",
+    "Make__Dodge",
+    "Make__Ford",
+    "Make__Honda",
+    "Make__Mazda",
+    "Make__Mercury",
+    "Make__Pontiac",
+    "Make__Saab",
+    "Make__Toyota",
+    "Make__VW",
+    "Make__Other",
+    "AgeOfVehicle",
+    "Deductible",
+    "Days_Policy_Accident",
+    "Days_Policy_Claim",
+    "PastNumberOfClaims",
+    "AddressChange_Claim",
+    "NumberOfCars",
+    "AgentType__External",
+    "PoliceReportFiled__Yes",
+    "WitnessPresent__Yes",
+    "AccidentArea__Rural",
+    "claim_gap_days"
+  ],
+  "similarity": {
+    "impute": [
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      6.0,
+      400.0,
+      4.0,
+      4.0,
+      1.0,
+      4.0,
+      0.0,
+      1.0,
+      0.0,
+      0.0,
+      0.0,
+      4.0
+    ],
+    "mean": [
+      0.7303088067098742,
+      0.2915745329775067,
+      0.38223408311094165,
+      0.32619138391155167,
+      0.6256957682043461,
+      0.3491422035836828,
+      0.025162028211971027,
+      1.8104460541364849,
+      0.03156690812047274,
+      0.10827296988181472,
+      0.006786122760198247,
+      0.02905070529927564,
+      0.18093785741517346,
+      0.1530308806709874,
+      0.005489897064430042,
+      0.2473503621807091,
+      0.007319862752573389,
+      0.2038124285169653,
+      0.018680899733130005,
+      0.00770110560426992,
+      5.6,
+      407.6324818909645,
+      3.974609226077011,
+      3.993976362943195,
+      1.33076629813191,
+      3.887152115897827,
+      0.09988562714449103,
+      0.9857415173465498,
+      0.02569576820434617,
+      0.006176134197483797,
+      0.10377430423179565,
+      10.586504003049942
+    ],
+    "scale": [
+      0.4437993392873351,
+      0.45448743073542147,
+      0.48593331725589534,
+      0.46881826433428353,
+      0.48394273819898087,
+      0.476698988105092,
+      0.15661705063060852,
+      1.4584019500303025,
+      0.17484404031075387,
+      0.31072485236104563,
+      0.08209793723402858,
+      0.16794868805945223,
+      0.3849666857913394,
+      0.36001726379719706,
+      0.07389017590079916,
+      0.4314720854351175,
+      0.08524249152773772,
+      0.40283113397422016,
+      0.13539543462867193,
+      0.08741738143379232,
+      1.4120444805120749,
+      43.630504638546824,
+      0.2751002135754406,
+      0.09180036549093348,
+      1.0250814125244114,
+      0.455657462721954,
+      0.3874853019180315,
+      0.11855453734832305,
+      0.15822609045520233,
+      0.07834532253975536,
+      0.30496753599852305,
+      23.953523767763553
+    ]
+  }
+}

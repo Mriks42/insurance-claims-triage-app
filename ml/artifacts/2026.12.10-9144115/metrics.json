@@ -1,0 +1,1103 @@
+{
+  "version": "2026.12.10-9144115",
+  "protocol": "v2.1: tuned on 4 rolling time folds inside the development period (train + validation); changes adopted only when their paired 95% interval is above zero; final model refit on the whole development period; Age excluded on fairness grounds; XGBoost preferred when XGBoost and LightGBM are within noise",
+  "model": {
+    "kind": "single",
+    "label": "XGBoost, wide search",
+    "space": "wide",
+    "components": [
+      {
+        "family": "xgboost",
+        "params": {
+          "num_boost_round": 101,
+          "eta": 0.016797797767506784,
+          "max_depth": 7,
+          "min_child_weight": 1.9328998784388856,
+          "subsample": 0.7727616652705218,
+          "colsample_bytree": 0.9783174136218434,
+          "lambda": 0.002824802815853573,
+          "alpha": 7.349372639649826,
+          "gamma": 1.4238766320079463,
+          "scale_pos_weight": 5.769007175462986
+        }
+      }
+    ],
+    "family": "xgboost",
+    "params": {
+      "num_boost_round": 101,
+      "eta": 0.016797797767506784,
+      "max_depth": 7,
+      "min_child_weight": 1.9328998784388856,
+      "subsample": 0.7727616652705218,
+      "colsample_bytree": 0.9783174136218434,
+      "lambda": 0.002824802815853573,
+      "alpha": 7.349372639649826,
+      "gamma": 1.4238766320079463,
+      "scale_pos_weight": 5.769007175462986
+    },
+    "features": [
+      "Fault",
+      "BasePolicy",
+      "VehicleCategory",
+      "VehiclePrice",
+      "Make",
+      "AgeOfVehicle",
+      "Deductible",
+      "Days_Policy_Accident",
+      "Days_Policy_Claim",
+      "PastNumberOfClaims",
+      "AddressChange_Claim",
+      "NumberOfCars",
+      "AgentType",
+      "PoliceReportFiled",
+      "WitnessPresent",
+      "AccidentArea",
+      "claim_gap_days"
+    ],
+    "required_inputs": [
+      "Fault",
+      "BasePolicy",
+      "VehicleCategory",
+      "VehiclePrice",
+      "Make",
+      "AgeOfVehicle",
+      "Deductible",
+      "Days_Policy_Accident",
+      "Days_Policy_Claim",
+      "PastNumberOfClaims",
+      "AddressChange_Claim",
+      "NumberOfCars",
+      "AgentType",
+      "PoliceReportFiled",
+      "WitnessPresent",
+      "AccidentArea",
+      "claim_gap_days"
+    ],
+    "encoded_columns": [
+      "Fault__Policy_Holder",
+      "BasePolicy__All_Perils",
+      "BasePolicy__Collision",
+      "BasePolicy__Liability",
+      "VehicleCategory__Sedan",
+      "VehicleCategory__Sport",
+      "VehicleCategory__Utility",
+      "VehiclePrice",
+      "Make__Accura",
+      "Make__Chevrolet",
+      "Make__Dodge",
+      "Make__Ford",
+      "Make__Honda",
+      "Make__Mazda",
+      "Make__Mercury",
+      "Make__Pontiac",
+      "Make__Saab",
+      "Make__Toyota",
+      "Make__VW",
+      "Make__Other",
+      "AgeOfVehicle",
+      "Deductible",
+      "Days_Policy_Accident",
+      "Days_Policy_Claim",
+      "PastNumberOfClaims",
+      "AddressChange_Claim",
+      "NumberOfCars",
+      "AgentType__External",
+      "PoliceReportFiled__Yes",
+      "WitnessPresent__Yes",
+      "AccidentArea__Rural",
+      "claim_gap_days"
+    ],
+    "model_inputs": [
+      "Fault__Policy_Holder",
+      "BasePolicy__All_Perils",
+      "BasePolicy__Collision",
+      "BasePolicy__Liability",
+      "VehicleCategory__Sedan",
+      "VehicleCategory__Sport",
+      "VehicleCategory__Utility",
+      "VehiclePrice",
+      "Make__Accura",
+      "Make__Chevrolet",
+      "Make__Dodge",
+      "Make__Ford",
+      "Make__Honda",
+      "Make__Mazda",
+      "Make__Mercury",
+      "Make__Pontiac",
+      "Make__Saab",
+      "Make__Toyota",
+      "Make__VW",
+      "Make__Other",
+      "AgeOfVehicle",
+      "Deductible",
+      "Days_Policy_Accident",
+      "Days_Policy_Claim",
+      "PastNumberOfClaims",
+      "AddressChange_Claim",
+      "NumberOfCars",
+      "AgentType__External",
+      "PoliceReportFiled__Yes",
+      "WitnessPresent__Yes",
+      "AccidentArea__Rural",
+      "claim_gap_days"
+    ],
+    "trained_on": "development period (train + validation)"
+  },
+  "excluded_features": {
+    "always": [
+      "PolicyNumber",
+      "RepNumber",
+      "Year"
+    ],
+    "calendar_default": [
+      "Month",
+      "WeekOfMonth",
+      "DayOfWeek",
+      "MonthClaimed",
+      "WeekOfMonthClaimed",
+      "DayOfWeekClaimed"
+    ],
+    "protected_default": [
+      "Sex",
+      "MaritalStatus"
+    ],
+    "redundant": [
+      "PolicyType",
+      "AgeOfPolicyHolder"
+    ],
+    "not_known_at_filing": [
+      "NumberOfSuppliments"
+    ],
+    "no_plain_sentence": [
+      "DriverRating"
+    ],
+    "age": [
+      "Age"
+    ]
+  },
+  "age_decision": {
+    "decision": "excluded",
+    "decided_on": "2026-12-10",
+    "reason": "fairness: its effect was jagged noise, 'age not recorded' was heavily over-referred, and age-based reasons can't be defended; overrides the M0 rule of keeping Age if it adds 0.01 or more PR-AUC"
+  },
+  "cv": {
+    "folds": [
+      {
+        "fold": 1,
+        "train_start": "1994-01-03",
+        "train_end": "1995-02-07",
+        "train_rows": 6560,
+        "train_fraud": 447,
+        "val_start": "1995-02-08",
+        "val_end": "1995-05-30",
+        "val_rows": 1645,
+        "val_fraud": 99
+      },
+      {
+        "fold": 2,
+        "train_start": "1994-01-03",
+        "train_end": "1995-05-30",
+        "train_rows": 8205,
+        "train_fraud": 546,
+        "val_start": "1995-05-31",
+        "val_end": "1995-10-04",
+        "val_rows": 1637,
+        "val_fraud": 43
+      },
+      {
+        "fold": 3,
+        "train_start": "1994-01-03",
+        "train_end": "1995-10-04",
+        "train_rows": 9842,
+        "train_fraud": 589,
+        "val_start": "1995-10-05",
+        "val_end": "1996-01-24",
+        "val_rows": 1642,
+        "val_fraud": 114
+      },
+      {
+        "fold": 4,
+        "train_start": "1994-01-03",
+        "train_end": "1996-01-24",
+        "train_rows": 11484,
+        "train_fraud": 703,
+        "val_start": "1996-01-25",
+        "val_end": "1996-06-21",
+        "val_rows": 1631,
+        "val_fraud": 82
+      }
+    ],
+    "per_fold_pr_auc": [
+      0.1942,
+      0.1999,
+      0.2413,
+      0.1768
+    ],
+    "mean_pr_auc": 0.2031,
+    "baseline_per_fold_pr_auc": [
+      0.1612,
+      0.0987,
+      0.1585,
+      0.1086
+    ],
+    "baseline_mean_pr_auc": 0.1318,
+    "chosen_minus_baseline": {
+      "diff": 0.0713,
+      "ci_low": 0.0318,
+      "ci_high": 0.1108,
+      "share_a_better": 1.0
+    },
+    "experiments": [
+      {
+        "step": "Starting point",
+        "setup": "XGBoost, wide search",
+        "cv_pr_auc": 0.2031
+      },
+      {
+        "step": "Constrained search space",
+        "setup": "XGBoost, constrained search",
+        "cv_pr_auc": 0.1891,
+        "compared_with": "XGBoost, wide search",
+        "compared_cv_pr_auc": 0.2031,
+        "change": {
+          "diff": -0.0139,
+          "ci_low": -0.0274,
+          "ci_high": 0.0021,
+          "share_a_better": 0.05
+        },
+        "adopted": false
+      },
+      {
+        "step": "Add guideline flags",
+        "setup": "XGBoost, wide search + guideline flags",
+        "cv_pr_auc": 0.2025,
+        "compared_with": "XGBoost, wide search",
+        "compared_cv_pr_auc": 0.2031,
+        "change": {
+          "diff": -0.0005,
+          "ci_low": -0.0144,
+          "ci_high": 0.0139,
+          "share_a_better": 0.431
+        },
+        "adopted": false
+      },
+      {
+        "step": "Average XGBoost and LightGBM",
+        "setup": "XGBoost + LightGBM average, wide search",
+        "cv_pr_auc": 0.1932,
+        "compared_with": "XGBoost, wide search",
+        "compared_cv_pr_auc": 0.2031,
+        "change": {
+          "diff": -0.0098,
+          "ci_low": -0.0194,
+          "ci_high": 0.0018,
+          "share_a_better": 0.057
+        },
+        "adopted": false
+      }
+    ],
+    "tree_choice": {
+      "xgboost_cv_pr_auc": 0.2031,
+      "lightgbm_cv_pr_auc": 0.193,
+      "lightgbm_minus_xgboost": {
+        "diff": -0.01,
+        "ci_low": -0.0259,
+        "ci_high": 0.0068,
+        "share_a_better": 0.112
+      },
+      "chosen": "xgboost",
+      "why": "within noise, so XGBoost is preferred (agreed tie-break)"
+    },
+    "tuning_candidate_set": {
+      "logistic": 0.1318,
+      "xgboost": 0.2031,
+      "lightgbm": 0.193
+    },
+    "tuning": {
+      "logistic": {
+        "cv_pr_auc": 0.1318,
+        "params": {
+          "alpha": 0.1
+        },
+        "trials": 11,
+        "space": "grid"
+      },
+      "xgboost": {
+        "cv_pr_auc": 0.2031,
+        "params": {
+          "num_boost_round": 101,
+          "eta": 0.016797797767506784,
+          "max_depth": 7,
+          "min_child_weight": 1.9328998784388856,
+          "subsample": 0.7727616652705218,
+          "colsample_bytree": 0.9783174136218434,
+          "lambda": 0.002824802815853573,
+          "alpha": 7.349372639649826,
+          "gamma": 1.4238766320079463,
+          "scale_pos_weight": 5.769007175462986
+        },
+        "trials": 100,
+        "space": "wide"
+      },
+      "lightgbm": {
+        "cv_pr_auc": 0.193,
+        "params": {
+          "num_boost_round": 901,
+          "learning_rate": 0.03130249245716702,
+          "num_leaves": 11,
+          "min_data_in_leaf": 8,
+          "feature_fraction": 0.9876875508468818,
+          "bagging_fraction": 0.9538908304491602,
+          "lambda_l2": 0.04338542499220783,
+          "lambda_l1": 0.990099741271438,
+          "min_gain_to_split": 1.153408916091224,
+          "scale_pos_weight": 1.5374719347026924
+        },
+        "trials": 100,
+        "space": "wide"
+      }
+    },
+    "calibration": {
+      "method": "isotonic",
+      "cv_brier": {
+        "platt": 0.045330036841347246,
+        "isotonic": 0.045211760836951
+      },
+      "val_brier_uncalibrated": 0.08836613227255123,
+      "val_brier_calibrated_in_sample": 0.044509449164252014,
+      "fitted_on": "pooled out-of-fold scores"
+    },
+    "oof_tiers": [
+      {
+        "tier": "high",
+        "claims": 328,
+        "share": 0.05,
+        "fraud": 58,
+        "fraud_rate": 0.1768,
+        "lift": 3.43,
+        "share_of_all_fraud": 0.1716
+      },
+      {
+        "tier": "medium",
+        "claims": 983,
+        "share": 0.15,
+        "fraud": 122,
+        "fraud_rate": 0.1241,
+        "lift": 2.41,
+        "share_of_all_fraud": 0.3609
+      },
+      {
+        "tier": "low",
+        "claims": 5244,
+        "share": 0.8,
+        "fraud": 158,
+        "fraud_rate": 0.0301,
+        "lift": 0.58,
+        "share_of_all_fraud": 0.4675
+      }
+    ]
+  },
+  "thresholds": {
+    "high": 0.12978303283452952,
+    "medium": -0.34195171594619755,
+    "basis": "raw model score (log-odds) from out-of-fold predictions over the 4 time folds",
+    "target_shares": {
+      "high": 0.05,
+      "medium": 0.15,
+      "low": 0.8
+    }
+  },
+  "ablation_reference": {
+    "family": "xgboost",
+    "cv_pr_auc": 0.2031
+  },
+  "ablations": [
+    {
+      "key": "add_calendar",
+      "label": "Add calendar features (accident/claim month, week, weekday)",
+      "features": 23,
+      "cv_pr_auc": 0.1498,
+      "change_vs_final": {
+        "diff": -0.0533,
+        "ci_low": -0.0806,
+        "ci_high": -0.0316,
+        "share_a_better": 0.0
+      }
+    },
+    {
+      "key": "add_sex_marital",
+      "label": "Add Sex and MaritalStatus",
+      "features": 19,
+      "cv_pr_auc": 0.2001,
+      "change_vs_final": {
+        "diff": -0.003,
+        "ci_low": -0.0133,
+        "ci_high": 0.0083,
+        "share_a_better": 0.276
+      }
+    },
+    {
+      "key": "toggle_age",
+      "label": "Add Age back",
+      "features": 18,
+      "cv_pr_auc": 0.2094,
+      "change_vs_final": {
+        "diff": 0.0063,
+        "ci_low": -0.0167,
+        "ci_high": 0.0253,
+        "share_a_better": 0.65
+      }
+    },
+    {
+      "key": "add_supplements",
+      "label": "Add NumberOfSuppliments (unknown at filing)",
+      "features": 18,
+      "cv_pr_auc": 0.2012,
+      "change_vs_final": {
+        "diff": -0.0018,
+        "ci_low": -0.0159,
+        "ci_high": 0.0134,
+        "share_a_better": 0.37
+      }
+    },
+    {
+      "key": "remove_make",
+      "label": "Remove vehicle make",
+      "features": 16,
+      "cv_pr_auc": 0.1951,
+      "change_vs_final": {
+        "diff": -0.0079,
+        "ci_low": -0.0194,
+        "ci_high": 0.0035,
+        "share_a_better": 0.07
+      }
+    },
+    {
+      "key": "remove_claim_gap",
+      "label": "Remove accident-to-claim gap",
+      "features": 16,
+      "cv_pr_auc": 0.1939,
+      "change_vs_final": {
+        "diff": -0.0091,
+        "ci_low": -0.0282,
+        "ci_high": 0.0117,
+        "share_a_better": 0.2
+      }
+    }
+  ],
+  "test": {
+    "rows": 2304,
+    "fraud": 138,
+    "base_rate": 0.0599,
+    "pr_auc": {
+      "value": 0.1908,
+      "ci_low": 0.1447,
+      "ci_high": 0.2499
+    },
+    "pr_auc_ci_half_width": 0.0526,
+    "pr_auc_ci_stable": true,
+    "roc_auc": {
+      "value": 0.8102,
+      "ci_low": 0.7825,
+      "ci_high": 0.8358
+    },
+    "top_5pct": {
+      "share": 0.05,
+      "k": 116,
+      "frauds_caught": 22,
+      "precision": 0.1897,
+      "recall": 0.1594
+    },
+    "top_20pct": {
+      "share": 0.2,
+      "k": 461,
+      "frauds_caught": 72,
+      "precision": 0.1562,
+      "recall": 0.5217
+    },
+    "at_thresholds": {
+      "high": {
+        "flagged": 57,
+        "flagged_share": 0.0247,
+        "frauds_caught": 14,
+        "precision": 0.2456,
+        "recall": 0.1014
+      },
+      "high_or_medium": {
+        "flagged": 347,
+        "flagged_share": 0.1506,
+        "frauds_caught": 60,
+        "precision": 0.1729,
+        "recall": 0.4348
+      }
+    },
+    "tiers": [
+      {
+        "tier": "high",
+        "claims": 57,
+        "share": 0.0247,
+        "fraud": 14,
+        "fraud_rate": 0.2456,
+        "lift": 4.1,
+        "share_of_all_fraud": 0.1014
+      },
+      {
+        "tier": "medium",
+        "claims": 290,
+        "share": 0.1259,
+        "fraud": 46,
+        "fraud_rate": 0.1586,
+        "lift": 2.65,
+        "share_of_all_fraud": 0.3333
+      },
+      {
+        "tier": "low",
+        "claims": 1957,
+        "share": 0.8494,
+        "fraud": 78,
+        "fraud_rate": 0.0399,
+        "lift": 0.67,
+        "share_of_all_fraud": 0.5652
+      }
+    ],
+    "brier_uncalibrated": 0.0841,
+    "brier_calibrated": 0.0526,
+    "calibration_bins": {
+      "uncalibrated": [
+        {
+          "mean_predicted": 0.0569,
+          "observed_rate": 0.0,
+          "claims": 231
+        },
+        {
+          "mean_predicted": 0.0579,
+          "observed_rate": 0.0,
+          "claims": 231
+        },
+        {
+          "mean_predicted": 0.069,
+          "observed_rate": 0.0043,
+          "claims": 231
+        },
+        {
+          "mean_predicted": 0.0732,
+          "observed_rate": 0.0087,
+          "claims": 231
+        },
+        {
+          "mean_predicted": 0.0861,
+          "observed_rate": 0.0043,
+          "claims": 230
+        },
+        {
+          "mean_predicted": 0.1864,
+          "observed_rate": 0.0348,
+          "claims": 230
+        },
+        {
+          "mean_predicted": 0.2968,
+          "observed_rate": 0.1304,
+          "claims": 230
+        },
+        {
+          "mean_predicted": 0.3577,
+          "observed_rate": 0.1043,
+          "claims": 230
+        },
+        {
+          "mean_predicted": 0.4147,
+          "observed_rate": 0.1261,
+          "claims": 230
+        },
+        {
+          "mean_predicted": 0.5099,
+          "observed_rate": 0.187,
+          "claims": 230
+        }
+      ],
+      "calibrated": [
+        {
+          "mean_predicted": 0.0,
+          "observed_rate": 0.0,
+          "claims": 231
+        },
+        {
+          "mean_predicted": 0.0,
+          "observed_rate": 0.0,
+          "claims": 231
+        },
+        {
+          "mean_predicted": 0.0029,
+          "observed_rate": 0.0043,
+          "claims": 231
+        },
+        {
+          "mean_predicted": 0.0064,
+          "observed_rate": 0.0087,
+          "claims": 231
+        },
+        {
+          "mean_predicted": 0.0088,
+          "observed_rate": 0.0087,
+          "claims": 230
+        },
+        {
+          "mean_predicted": 0.0319,
+          "observed_rate": 0.0217,
+          "claims": 230
+        },
+        {
+          "mean_predicted": 0.0748,
+          "observed_rate": 0.1217,
+          "claims": 230
+        },
+        {
+          "mean_predicted": 0.094,
+          "observed_rate": 0.113,
+          "claims": 230
+        },
+        {
+          "mean_predicted": 0.1169,
+          "observed_rate": 0.1261,
+          "claims": 230
+        },
+        {
+          "mean_predicted": 0.1616,
+          "observed_rate": 0.1957,
+          "claims": 230
+        }
+      ]
+    },
+    "baseline": {
+      "pr_auc": {
+        "value": 0.1454,
+        "ci_low": 0.1154,
+        "ci_high": 0.1928
+      },
+      "roc_auc": {
+        "value": 0.7812,
+        "ci_low": 0.7492,
+        "ci_high": 0.8097
+      },
+      "top_5pct": {
+        "share": 0.05,
+        "k": 116,
+        "frauds_caught": 16,
+        "precision": 0.1379,
+        "recall": 0.1159
+      },
+      "top_20pct": {
+        "share": 0.2,
+        "k": 461,
+        "frauds_caught": 64,
+        "precision": 0.1388,
+        "recall": 0.4638
+      }
+    },
+    "final_minus_baseline_pr_auc": {
+      "diff": 0.0454,
+      "ci_low": -0.0051,
+      "ci_high": 0.095,
+      "share_a_better": 0.959
+    }
+  },
+  "random_split": {
+    "runs": [
+      {
+        "seed": 0,
+        "rows": 2313,
+        "fraud": 138,
+        "pr_auc": 0.268,
+        "roc_auc": 0.8561
+      },
+      {
+        "seed": 1,
+        "rows": 2313,
+        "fraud": 138,
+        "pr_auc": 0.24,
+        "roc_auc": 0.838
+      },
+      {
+        "seed": 2,
+        "rows": 2313,
+        "fraud": 138,
+        "pr_auc": 0.1849,
+        "roc_auc": 0.8043
+      },
+      {
+        "seed": 3,
+        "rows": 2313,
+        "fraud": 138,
+        "pr_auc": 0.2368,
+        "roc_auc": 0.8197
+      },
+      {
+        "seed": 4,
+        "rows": 2313,
+        "fraud": 138,
+        "pr_auc": 0.2493,
+        "roc_auc": 0.8243
+      }
+    ],
+    "pr_auc_mean": 0.2358,
+    "pr_auc_sd": 0.0309,
+    "roc_auc_mean": 0.8285,
+    "time_split_pr_auc": 0.1908,
+    "gap_pr_auc": 0.045
+  },
+  "importance": [
+    {
+      "feature": "Fault",
+      "mean_abs_contribution": 0.5891
+    },
+    {
+      "feature": "BasePolicy",
+      "mean_abs_contribution": 0.5788
+    },
+    {
+      "feature": "claim_gap_days",
+      "mean_abs_contribution": 0.0982
+    },
+    {
+      "feature": "AddressChange_Claim",
+      "mean_abs_contribution": 0.0736
+    },
+    {
+      "feature": "Make",
+      "mean_abs_contribution": 0.0617
+    },
+    {
+      "feature": "AgeOfVehicle",
+      "mean_abs_contribution": 0.0448
+    },
+    {
+      "feature": "VehiclePrice",
+      "mean_abs_contribution": 0.032
+    },
+    {
+      "feature": "Deductible",
+      "mean_abs_contribution": 0.0276
+    },
+    {
+      "feature": "PastNumberOfClaims",
+      "mean_abs_contribution": 0.0205
+    },
+    {
+      "feature": "AccidentArea",
+      "mean_abs_contribution": 0.0195
+    },
+    {
+      "feature": "VehicleCategory",
+      "mean_abs_contribution": 0.0162
+    },
+    {
+      "feature": "PoliceReportFiled",
+      "mean_abs_contribution": 0.0088
+    },
+    {
+      "feature": "NumberOfCars",
+      "mean_abs_contribution": 0.0017
+    },
+    {
+      "feature": "AgentType",
+      "mean_abs_contribution": 0.0008
+    },
+    {
+      "feature": "Days_Policy_Accident",
+      "mean_abs_contribution": 0.0003
+    },
+    {
+      "feature": "Days_Policy_Claim",
+      "mean_abs_contribution": 0.0
+    },
+    {
+      "feature": "WitnessPresent",
+      "mean_abs_contribution": 0.0
+    }
+  ],
+  "examples": [
+    {
+      "label": "Highest score",
+      "tier": "high",
+      "percentile": 99,
+      "reasons": [
+        "Address changed 2 to 3 years before the claim",
+        "All-perils (comprehensive) policy on a sedan",
+        "Higher deductible than most policies ($500)"
+      ],
+      "inputs": {
+        "Fault": "Third Party",
+        "BasePolicy": "All Perils",
+        "VehicleCategory": "Sedan",
+        "VehiclePrice": "20000 to 29000",
+        "Make": "Mazda",
+        "AgeOfVehicle": "6 years",
+        "Deductible": 500,
+        "Days_Policy_Accident": "more than 30",
+        "Days_Policy_Claim": "more than 30",
+        "PastNumberOfClaims": "none",
+        "AddressChange_Claim": "2 to 3 years",
+        "NumberOfCars": "1 vehicle",
+        "AgentType": "External",
+        "PoliceReportFiled": "No",
+        "WitnessPresent": "No",
+        "AccidentArea": "Urban",
+        "claim_gap_days": 6
+      },
+      "actual_fraud": 1
+    },
+    {
+      "label": "Top 3%",
+      "tier": "medium",
+      "percentile": 94,
+      "reasons": [
+        "All-perils (comprehensive) policy on a sedan",
+        "Policyholder was at fault",
+        "Claim filed about a week after the accident"
+      ],
+      "inputs": {
+        "Fault": "Policy Holder",
+        "BasePolicy": "All Perils",
+        "VehicleCategory": "Sedan",
+        "VehiclePrice": "less than 20000",
+        "Make": "Toyota",
+        "AgeOfVehicle": "6 years",
+        "Deductible": 400,
+        "Days_Policy_Accident": "more than 30",
+        "Days_Policy_Claim": "more than 30",
+        "PastNumberOfClaims": "1",
+        "AddressChange_Claim": "no change",
+        "NumberOfCars": "1 vehicle",
+        "AgentType": "External",
+        "PoliceReportFiled": "No",
+        "WitnessPresent": "No",
+        "AccidentArea": "Urban",
+        "claim_gap_days": 9
+      },
+      "actual_fraud": 0
+    },
+    {
+      "label": "Top 10%",
+      "tier": "medium",
+      "percentile": 84,
+      "reasons": [
+        "Policyholder was at fault",
+        "Collision policy on a sedan",
+        "Claim filed 7 weeks after the accident"
+      ],
+      "inputs": {
+        "Fault": "Policy Holder",
+        "BasePolicy": "Collision",
+        "VehicleCategory": "Sedan",
+        "VehiclePrice": "30000 to 39000",
+        "Make": "Chevrolet",
+        "AgeOfVehicle": "7 years",
+        "Deductible": 400,
+        "Days_Policy_Accident": "more than 30",
+        "Days_Policy_Claim": "more than 30",
+        "PastNumberOfClaims": "more than 4",
+        "AddressChange_Claim": "4 to 8 years",
+        "NumberOfCars": "2 vehicles",
+        "AgentType": "External",
+        "PoliceReportFiled": "No",
+        "WitnessPresent": "No",
+        "AccidentArea": "Urban",
+        "claim_gap_days": 49
+      },
+      "actual_fraud": 1
+    },
+    {
+      "label": "Top 17%",
+      "tier": "low",
+      "percentile": 78,
+      "reasons": [
+        "All-perils (comprehensive) policy on a sedan",
+        "Policyholder was at fault",
+        "Vehicle valued $30,000 to $39,000"
+      ],
+      "inputs": {
+        "Fault": "Policy Holder",
+        "BasePolicy": "All Perils",
+        "VehicleCategory": "Sedan",
+        "VehiclePrice": "30000 to 39000",
+        "Make": "Pontiac",
+        "AgeOfVehicle": "more than 7",
+        "Deductible": 400,
+        "Days_Policy_Accident": "more than 30",
+        "Days_Policy_Claim": "more than 30",
+        "PastNumberOfClaims": "1",
+        "AddressChange_Claim": "no change",
+        "NumberOfCars": "1 vehicle",
+        "AgentType": "External",
+        "PoliceReportFiled": "No",
+        "WitnessPresent": "No",
+        "AccidentArea": "Urban",
+        "claim_gap_days": 32
+      },
+      "actual_fraud": 0
+    },
+    {
+      "label": "Median",
+      "tier": "low",
+      "percentile": 50,
+      "reasons": [
+        "Vehicle make (Toyota) has had more confirmed fraud than average",
+        "No previous claims on record",
+        "Vehicle is 7 years old"
+      ],
+      "inputs": {
+        "Fault": "Third Party",
+        "BasePolicy": "Liability",
+        "VehicleCategory": "Sport",
+        "VehiclePrice": "20000 to 29000",
+        "Make": "Toyota",
+        "AgeOfVehicle": "7 years",
+        "Deductible": 400,
+        "Days_Policy_Accident": "more than 30",
+        "Days_Policy_Claim": "more than 30",
+        "PastNumberOfClaims": "none",
+        "AddressChange_Claim": "no change",
+        "NumberOfCars": "1 vehicle",
+        "AgentType": "External",
+        "PoliceReportFiled": "No",
+        "WitnessPresent": "No",
+        "AccidentArea": "Urban",
+        "claim_gap_days": 1
+      },
+      "actual_fraud": 0
+    }
+  ],
+  "label_drift": [
+    {
+      "quarter": "1994Q1",
+      "rows": 1536,
+      "fraud": 110,
+      "fraud_rate": 0.0716
+    },
+    {
+      "quarter": "1994Q2",
+      "rows": 1639,
+      "fraud": 160,
+      "fraud_rate": 0.0976
+    },
+    {
+      "quarter": "1994Q3",
+      "rows": 1398,
+      "fraud": 100,
+      "fraud_rate": 0.0715
+    },
+    {
+      "quarter": "1994Q4",
+      "rows": 1351,
+      "fraud": 19,
+      "fraud_rate": 0.0141
+    },
+    {
+      "quarter": "1995Q1",
+      "rows": 1453,
+      "fraud": 137,
+      "fraud_rate": 0.0943
+    },
+    {
+      "quarter": "1995Q2",
+      "rows": 1226,
+      "fraud": 22,
+      "fraud_rate": 0.0179
+    },
+    {
+      "quarter": "1995Q3",
+      "rows": 1149,
+      "fraud": 33,
+      "fraud_rate": 0.0287
+    },
+    {
+      "quarter": "1995Q4",
+      "rows": 1397,
+      "fraud": 110,
+      "fraud_rate": 0.0787
+    },
+    {
+      "quarter": "1996Q1",
+      "rows": 979,
+      "fraud": 20,
+      "fraud_rate": 0.0204
+    },
+    {
+      "quarter": "1996Q2",
+      "rows": 1103,
+      "fraud": 80,
+      "fraud_rate": 0.0725
+    },
+    {
+      "quarter": "1996Q3",
+      "rows": 1044,
+      "fraud": 93,
+      "fraud_rate": 0.0891
+    },
+    {
+      "quarter": "1996Q4",
+      "rows": 1020,
+      "fraud": 39,
+      "fraud_rate": 0.0382
+    },
+    {
+      "quarter": "1997Q1",
+      "rows": 113,
+      "fraud": 0,
+      "fraud_rate": 0.0
+    },
+    {
+      "quarter": "1997Q2",
+      "rows": 7,
+      "fraud": 0,
+      "fraud_rate": 0.0
+    },
+    {
+      "quarter": "1997Q3",
+      "rows": 2,
+      "fraud": 0,
+      "fraud_rate": 0.0
+    },
+    {
+      "quarter": "1997Q4",
+      "rows": 2,
+      "fraud": 0,
+      "fraud_rate": 0.0
+    }
+  ],
+  "config": {
+    "data_path": "/Users/mrigankochowdhury/insurance-claims-triage-app/data/fraud_oracle.csv",
+    "artifacts_dir": "/Users/mrigankochowdhury/insurance-claims-triage-app/ml/artifacts",
+    "model_card_path": "/Users/mrigankochowdhury/insurance-claims-triage-app/docs/MODEL_CARD.md",
+    "mlruns_dir": "/Users/mrigankochowdhury/insurance-claims-triage-app/mlruns",
+    "test_log_path": "/Users/mrigankochowdhury/insurance-claims-triage-app/ml/test_evaluations.json",
+    "seed": 42,
+    "split_fractions": [
+      0.7,
+      0.85
+    ],
+    "tier_shares": {
+      "high": 0.05,
+      "medium": 0.15
+    },
+    "optuna_trials": 100,
+    "bootstrap": 2000,
+    "random_split_seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "cv_chunks": 8,
+    "cv_folds": 4,
+    "min_test_positives": 100,
+    "max_ci_half_width": 0.06,
+    "min_make_rows": 50,
+    "min_group_size": 30,
+    "min_group_referrals": 5,
+    "fast": false,
+    "evaluate_test": true,
+    "version": null
+  }
+}

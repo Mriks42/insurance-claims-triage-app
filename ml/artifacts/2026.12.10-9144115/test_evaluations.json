@@ -1,0 +1,104 @@
+[
+  {
+    "evaluated_on": "2026-12-10",
+    "version": "2026.12.10-9e6d2d5",
+    "git_commit": "9e6d2d5",
+    "config_id": "v1-single-validation-split",
+    "protocol": "v1: tuned on a single validation split (1995-12-09 to 1996-06-21); final model trained on train only",
+    "model": "LightGBM, wide search",
+    "test": {
+      "pr_auc": {
+        "value": 0.1534,
+        "ci_low": 0.1208,
+        "ci_high": 0.202
+      },
+      "roc_auc": {
+        "value": 0.7938,
+        "ci_low": 0.7635,
+        "ci_high": 0.8214
+      },
+      "precision_top_5pct": 0.1897,
+      "recall_top_20pct": 0.4855,
+      "high_tier_fraud_rate": 0.1829,
+      "baseline_pr_auc": 0.1441
+    },
+    "note": "First look at the test period. The 8-trial dry run before this full run picked the identical model (same best trial) and printed the identical result, so it is counted as the same look. Bundle not committed; reproduce with `git checkout 9e6d2d5 && make train`.",
+    "look": 1
+  },
+  {
+    "evaluated_on": "2026-12-10",
+    "version": "dry run (not kept)",
+    "git_commit": "uncommitted protocol v2 code",
+    "config_id": "v2-dry-run-8-trials",
+    "protocol": "v2 dry run: 8 Optuna trials per family and 200 bootstrap resamples. The --fast mode evaluated the test period by mistake; the result was not used for any decision, and fast mode now stops before the test period",
+    "model": "LightGBM, wide search, Age kept",
+    "test": {
+      "pr_auc": {
+        "value": 0.2062,
+        "ci_low": 0.1578,
+        "ci_high": 0.2688
+      },
+      "roc_auc": {
+        "value": 0.8162,
+        "ci_low": 0.7887,
+        "ci_high": 0.8396
+      },
+      "precision_top_5pct": 0.1983,
+      "recall_top_20pct": 0.558,
+      "high_tier_fraud_rate": 0.2429,
+      "baseline_pr_auc": 0.1468
+    },
+    "note": "Unplanned look, recorded for completeness.",
+    "look": 2
+  },
+  {
+    "evaluated_on": "2026-12-10",
+    "version": "2026.12.10-ce66dca",
+    "git_commit": "ce66dca",
+    "config_id": "9bf4464d1dc7",
+    "protocol": "v2: tuned on 4 rolling time folds inside the development period (train + validation); changes adopted only when their paired 95% interval is above zero; final model refit on the whole development period",
+    "model": "LightGBM, wide search",
+    "test": {
+      "pr_auc": {
+        "value": 0.2079,
+        "ci_low": 0.156,
+        "ci_high": 0.2665
+      },
+      "roc_auc": {
+        "value": 0.8133,
+        "ci_low": 0.786,
+        "ci_high": 0.8392
+      },
+      "precision_top_5pct": 0.2241,
+      "recall_top_20pct": 0.5217,
+      "high_tier_fraud_rate": 0.2375,
+      "baseline_pr_auc": 0.1468
+    },
+    "look": 3
+  },
+  {
+    "evaluated_on": "2026-12-10",
+    "version": "2026.12.10-9144115",
+    "git_commit": "9144115",
+    "config_id": "700bcbaa6a5b",
+    "protocol": "v2.1: tuned on 4 rolling time folds inside the development period (train + validation); changes adopted only when their paired 95% interval is above zero; final model refit on the whole development period; Age excluded on fairness grounds; XGBoost preferred when XGBoost and LightGBM are within noise",
+    "model": "XGBoost, wide search",
+    "test": {
+      "pr_auc": {
+        "value": 0.1908,
+        "ci_low": 0.1447,
+        "ci_high": 0.2499
+      },
+      "roc_auc": {
+        "value": 0.8102,
+        "ci_low": 0.7825,
+        "ci_high": 0.8358
+      },
+      "precision_top_5pct": 0.1897,
+      "recall_top_20pct": 0.5217,
+      "high_tier_fraud_rate": 0.2456,
+      "baseline_pr_auc": 0.1454
+    },
+    "look": 4
+  }
+]

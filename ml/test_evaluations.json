@@ -75,5 +75,30 @@
       "baseline_pr_auc": 0.1468
     },
     "look": 3
+  },
+  {
+    "evaluated_on": "2026-12-10",
+    "version": "2026.12.10-9144115",
+    "git_commit": "9144115",
+    "config_id": "700bcbaa6a5b",
+    "protocol": "v2.1: tuned on 4 rolling time folds inside the development period (train + validation); changes adopted only when their paired 95% interval is above zero; final model refit on the whole development period; Age excluded on fairness grounds; XGBoost preferred when XGBoost and LightGBM are within noise",
+    "model": "XGBoost, wide search",
+    "test": {
+      "pr_auc": {
+        "value": 0.1908,
+        "ci_low": 0.1447,
+        "ci_high": 0.2499
+      },
+      "roc_auc": {
+        "value": 0.8102,
+        "ci_low": 0.7825,
+        "ci_high": 0.8358
+      },
+      "precision_top_5pct": 0.1897,
+      "recall_top_20pct": 0.5217,
+      "high_tier_fraud_rate": 0.2456,
+      "baseline_pr_auc": 0.1454
+    },
+    "look": 4
   }
 ]
