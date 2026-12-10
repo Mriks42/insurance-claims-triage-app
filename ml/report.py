@@ -16,6 +16,15 @@ from ml.config import ARTIFACTS_DIR, MODEL_CARD_PATH
 
 TIER_LABEL = {"high": "High (SIU)", "medium": "Medium (manual review)", "low": "Low (approve)"}
 FAMILY_LABEL = {"xgboost": "XGBoost", "lightgbm": "LightGBM", "logistic": "Logistic regression"}
+# values that make a representative example sentence in the features table
+EXAMPLE_VALUES = {
+    "Days_Policy_Accident": "1 to 7",
+    "Days_Policy_Claim": "15 to 30",
+    "NumberOfCars": "3 to 4",
+    "AddressChange_Claim": "under 6 months",
+    "VehiclePrice": "more than 69000",
+    "PastNumberOfClaims": "none",
+}
 
 
 def _load(bundle: Path, name: str) -> Any:
@@ -178,7 +187,8 @@ def render_model_card(bundle: Path) -> str:
     w(
         "Claims are ordered by a rebuilt filing date (year, claim month, week of month and weekday; a claim month "
         "before the accident month means the next year). Cuts fall on date boundaries, so no date appears in two "
-        f"splits. {split['dropped_rows']} row(s) without a claim date were dropped first."
+        f"splits. {split['dropped_rows']} {'row' if split['dropped_rows'] == 1 else 'rows'} without a claim "
+        "date were dropped first."
     )
     w("")
     w(
@@ -218,11 +228,24 @@ def render_model_card(bundle: Path) -> str:
         "Every model input has a sentence an adjuster understands; features without one are not in the model."
     )
     w("")
-    reasons = _load(bundle, "reasons.json")["features"]
+    reason_spec = _load(bundle, "reasons.json")
+    reasons = reason_spec["features"]
+    grouped = {f: g for g in reason_spec.get("groups", []) for f in g["features"]}
     rows = []
     for f in m["model"]["features"]:
         t_ = reasons[f]
-        if t_.get("values"):
+        if f in grouped:
+            g = grouped[f]
+            parts = {k: next(iter(v.values())) for k, v in g["phrases"].items()}
+            example = (
+                g["template"].format(**parts)
+                + " (shown together with "
+                + (" and ".join(x for x in g["features"] if x != f))
+                + ")"
+            )
+        elif f in EXAMPLE_VALUES and str(EXAMPLE_VALUES[f]) in t_.get("values", {}):
+            example = t_["values"][str(EXAMPLE_VALUES[f])]
+        elif t_.get("values"):
             example = next(iter(t_["values"].values())).replace("{display}", "Acura")
         elif "default" in t_:
             example = t_["default"].replace("{display}", "Ferrari")
@@ -411,7 +434,8 @@ def render_model_card(bundle: Path) -> str:
     w("## 10. Random split versus time split")
     w("")
     w(
-        "The same features and hyperparameters, trained on stratified random 70/15/15 splits of the whole dataset. "
+        "The same features and hyperparameters, trained on the 70% part of stratified random 70/15/15 splits "
+        "of the whole dataset and evaluated on a 15% part. "
         "A random split mixes future claims into training, so it looks better than what a model sees in production."
     )
     w("")
@@ -493,8 +517,14 @@ def render_model_card(bundle: Path) -> str:
     w(
         "Being referred to SIU is a burden for the customer. For each attribute, the 80% rule compares the lowest "
         "referral rate among judgeable groups with the highest; a ratio under 0.80 fails. Groups with fewer than "
-        "30 claims or fewer than 5 referrals are listed but not judged. Sex and marital status are not model "
-        "inputs; age is " + ("an input." if "Age" in m["model"]["features"] else "not an input.")
+        "30 claims or fewer than 5 referrals are listed but not judged. "
+        + (
+            "Sex and marital status are not model inputs; age is."
+            if "Age" in m["model"]["features"]
+            else "Age, sex and marital status are not model inputs, so any gap comes through other features."
+        )
+        + " The interval on the lowest/highest ratio comes from resampling claims; it leans low, because "
+        "taking the minimum and maximum of noisy rates exaggerates the spread."
     )
     for outcome, title in (
         ("siu_referral", "Referred to SIU (High tier)"),
@@ -606,7 +636,7 @@ def render_model_card(bundle: Path) -> str:
     w("")
     w(
         table(
-            ["Feature", "Mean |contribution| (log-odds)"],
+            ["Feature", "Mean absolute contribution (log-odds)"],
             [[f"`{i['feature']}`", num(i["mean_abs_contribution"])] for i in m["importance"]],
         )
     )

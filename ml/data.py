@@ -224,16 +224,21 @@ def data_issues(raw: pd.DataFrame) -> list[dict[str, Any]]:
     issues: list[dict[str, Any]] = []
     age0 = raw["Age"] == 0
     band_1617 = raw["AgeOfPolicyHolder"] == "16 to 17"
+    same_rows = bool((age0 == band_1617).all())
     issues.append(
         {
             "id": "age_zero",
             "title": "Age = 0 means 'not recorded'",
             "rows": int(age0.sum()),
             "detail": (
-                f"{int(age0.sum())} rows have Age = 0; {int((age0 & band_1617).sum())} of them are "
-                f"the only rows in the '16 to 17' band ({int(band_1617.sum())} rows), so that band "
-                "was derived from the 0 and is also 'not recorded'. Fraud rate in these rows: "
-                f"{raw.loc[age0, LABEL].mean():.1%}."
+                (
+                    f"All {int(age0.sum())} rows with Age = 0, and only those, are in the '16 to 17' "
+                    "band, so that band was derived from the 0 and is also 'not recorded'."
+                    if same_rows
+                    else f"{int(age0.sum())} rows have Age = 0; {int((age0 & band_1617).sum())} of "
+                    f"the {int(band_1617.sum())} '16 to 17' rows are among them."
+                )
+                + f" Fraud rate in these rows: {raw.loc[age0, LABEL].mean():.1%}."
             ),
             "action": "Age set to missing; AgeOfPolicyHolder '16 to 17' set to missing.",
         }
