@@ -178,5 +178,22 @@ class LogisticModel:
         return out
 
 
+class EnsembleModel:
+    """Weighted average of component models' log-odds (and of their exact contributions)."""
+
+    model_type = "ensemble"
+
+    def __init__(self, components: list[tuple[str, float, MarginModel]]):
+        if not components:
+            raise ValueError("An ensemble needs at least one component")
+        self.components = components
+
+    def margin(self, x: np.ndarray) -> np.ndarray:
+        return np.sum([w * m.margin(x) for _, w, m in self.components], axis=0)
+
+    def contributions(self, x: np.ndarray) -> np.ndarray:
+        return np.sum([w * m.contributions(x) for _, w, m in self.components], axis=0)
+
+
 def sigmoid(z: np.ndarray) -> np.ndarray:
     return 1.0 / (1.0 + np.exp(-z))

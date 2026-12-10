@@ -17,6 +17,7 @@ import numpy as np
 
 from model_runtime.encoding import Encoder, Standardizer
 from model_runtime.models import (
+    EnsembleModel,
     LightGBMModel,
     LogisticModel,
     MarginModel,
@@ -145,6 +146,13 @@ class ScoringModel:
         self._units: list[tuple[str, tuple[str, ...], ReasonGroup | None]] = [
             (g.name, g.features, g) for g in grouped
         ] + [(f, (f,), None) for f in encoder.feature_names if f not in in_group]
+        # a derived flag that is "Yes" absorbs its ungrouped source features, so the panel shows
+        # "Policyholder at fault with no police report filed" once rather than beside its parts
+        single = {f for f in encoder.feature_names if f not in in_group}
+        self._absorbs = {
+            flag: [s for s in sources if s in single]
+            for flag, sources in encoder.flag_sources.items()
+        }
 
     # --- pieces -----------------------------------------------------------------------
     def encode(self, records: Sequence[Mapping[str, Any]]) -> np.ndarray:
@@ -191,8 +199,13 @@ class ScoringModel:
         vectors = self.similarity.transform(x)
         out: list[ScoreResult] = []
         for i, rec in enumerate(records):
+            contrib = {name: float(v[i]) for name, v in per_unit.items()}
+            for flag, sources in self._absorbs.items():
+                if self.encoder.value_of(rec, flag) == "Yes":
+                    for s in sources:
+                        contrib[flag] += contrib.pop(s, 0.0)
             positives = sorted(
-                ((name, float(v[i])) for name, v in per_unit.items() if v[i] > 1e-9),
+                ((name, c) for name, c in contrib.items() if c > 1e-9),
                 key=lambda kv: kv[1],
                 reverse=True,
             )[: self.top_reasons]
@@ -200,10 +213,10 @@ class ScoringModel:
             for name, c in positives:
                 members, group = unit_info[name]
                 if group is None:
-                    value = rec.get(name)
+                    value = self.encoder.value_of(rec, name)
                     reasons.append(Reason(name, value, self.reasons.sentence(name, value), c))
                 else:
-                    values = {m: rec.get(m) for m in members}
+                    values = {m: self.encoder.value_of(rec, m) for m in members}
                     reasons.append(Reason(name, values, group.sentence(values), c))
             out.append(
                 ScoreResult(
@@ -217,6 +230,16 @@ class ScoringModel:
                 )
             )
         return out
+
+
+def _load_model(family: str, path: Path, encoder: Encoder) -> MarginModel:
+    if family == "xgboost":
+        return XGBoostModel.load(path, encoder.columns)
+    if family == "lightgbm":
+        return LightGBMModel.load(path)
+    if family == "logistic":
+        return LogisticModel.load(path)
+    raise BundleError(f"Unknown model family {family!r}")
 
 
 def load_bundle(path: str | Path, *, verify: bool = True) -> ScoringModel:
@@ -236,14 +259,21 @@ def load_bundle(path: str | Path, *, verify: bool = True) -> ScoringModel:
     pre = json.loads((root / "preprocessing.json").read_text())
     encoder = Encoder.from_spec(pre)
     model_type = manifest["model_type"]
-    model_file = root / MODEL_FILES[model_type]
     model: MarginModel
-    if model_type == "xgboost":
-        model = XGBoostModel.load(model_file, encoder.columns)
-    elif model_type == "lightgbm":
-        model = LightGBMModel.load(model_file)
-    elif model_type == "logistic":
-        model = LogisticModel.load(model_file)
+    if model_type == "ensemble":
+        spec = json.loads((root / "ensemble.json").read_text())
+        model = EnsembleModel(
+            [
+                (
+                    c["family"],
+                    float(c["weight"]),
+                    _load_model(c["family"], root / c["file"], encoder),
+                )
+                for c in spec["components"]
+            ]
+        )
+    elif model_type in MODEL_FILES:
+        model = _load_model(model_type, root / MODEL_FILES[model_type], encoder)
     else:
         raise BundleError(f"Unknown model type {model_type!r}")
 

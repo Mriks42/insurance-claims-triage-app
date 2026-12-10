@@ -31,10 +31,32 @@ def _is_missing(value: Any) -> bool:
     return isinstance(value, float) and math.isnan(value)
 
 
+def rule_sources(rule: Mapping[str, Any]) -> list[str]:
+    """Input fields a derived-flag rule reads, in first-use order."""
+    if "all" in rule or "any" in rule:
+        out: list[str] = []
+        for r in rule.get("all", rule.get("any", [])):
+            out.extend(s for s in rule_sources(r) if s not in out)
+        return out
+    return [rule["feature"]]
+
+
+def eval_rule(rule: Mapping[str, Any], record: Mapping[str, Any], flag: str) -> bool:
+    """Evaluate a flag rule: {"all": [...]}, {"any": [...]} or {"feature": f, "in": [values]}."""
+    if "all" in rule:
+        return all(eval_rule(r, record, flag) for r in rule["all"])
+    if "any" in rule:
+        return any(eval_rule(r, record, flag) for r in rule["any"])
+    value = record.get(rule["feature"])
+    if _is_missing(value):
+        raise FeatureError(f"{rule['feature']} is required (used by {flag}) but missing")
+    return str(value) in {str(v) for v in rule["in"]}
+
+
 @dataclass(frozen=True)
 class FeatureSpec:
     name: str
-    kind: str  # binary | onehot | ordinal | numeric
+    kind: str  # binary | onehot | ordinal | numeric | flag (derived yes/no from a rule)
     columns: tuple[str, ...]
     positive: str | None = None
     negative: str | None = None
@@ -43,6 +65,7 @@ class FeatureSpec:
     order: tuple[str, ...] = ()
     missing_values: tuple[float, ...] = ()
     allow_missing: bool = False
+    rule: Mapping[str, Any] | None = None
 
     @staticmethod
     def from_dict(d: Mapping[str, Any]) -> FeatureSpec:
@@ -57,12 +80,15 @@ class FeatureSpec:
             order=tuple(d.get("order", ())),
             missing_values=tuple(d.get("missing_values", ())),
             allow_missing=bool(d.get("allow_missing", False)),
+            rule=d.get("rule"),
         )
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {"name": self.name, "kind": self.kind, "columns": list(self.columns)}
         if self.kind == "binary":
             out.update(positive=self.positive, negative=self.negative)
+        elif self.kind == "flag":
+            out.update(positive=self.positive, negative=self.negative, rule=self.rule)
         elif self.kind == "onehot":
             out.update(categories=list(self.categories), other=self.other)
         elif self.kind == "ordinal":
@@ -90,6 +116,23 @@ class Encoder:
         self.columns: list[str] = [c for f in self.features for c in f.columns]
         self.feature_names: list[str] = [f.name for f in self.features]
         self.column_feature: list[str] = [f.name for f in self.features for _ in f.columns]
+        self.flag_sources: dict[str, list[str]] = {
+            f.name: rule_sources(f.rule) for f in self.features if f.kind == "flag" and f.rule
+        }
+        required: list[str] = []
+        for f in self.features:
+            for name in self.flag_sources.get(f.name, [f.name]):
+                if name not in required:
+                    required.append(name)
+        # dataset-format fields a caller must send (derived flags are computed here)
+        self.required_inputs: list[str] = required
+
+    def value_of(self, record: Mapping[str, Any], name: str) -> Any:
+        """The value a feature takes for a record, computing derived flags ("Yes"/"No")."""
+        spec = next((f for f in self.features if f.name == name), None)
+        if spec is not None and spec.kind == "flag" and spec.rule is not None:
+            return spec.positive if eval_rule(spec.rule, record, name) else spec.negative
+        return record.get(name)
 
     @staticmethod
     def from_spec(spec: Mapping[str, Any]) -> Encoder:
@@ -109,7 +152,10 @@ class Encoder:
         out = np.zeros((n, len(self.columns)), dtype=np.float64)
         col = 0
         for f in self.features:
-            values = [r.get(f.name) for r in records]
+            if f.kind == "flag":
+                values = [self.value_of(r, f.name) for r in records]
+            else:
+                values = [r.get(f.name) for r in records]
             width = len(f.columns)
             out[:, col : col + width] = self._encode_feature(f, values)
             col += width
@@ -136,7 +182,7 @@ class Encoder:
             raise FeatureError(f"{f.name} is required but missing")
         str_values = [str(v) for v in values]
 
-        if f.kind == "binary":
+        if f.kind in ("binary", "flag"):
             allowed = sorted(v for v in (f.positive, f.negative) if v is not None)
             bad = sorted({v for v in str_values if v not in allowed})
             if bad:
