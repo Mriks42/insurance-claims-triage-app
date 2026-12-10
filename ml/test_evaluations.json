@@ -1,0 +1,54 @@
+[
+  {
+    "evaluated_on": "2026-12-10",
+    "version": "2026.12.10-9e6d2d5",
+    "git_commit": "9e6d2d5",
+    "config_id": "v1-single-validation-split",
+    "protocol": "v1: tuned on a single validation split (1995-12-09 to 1996-06-21); final model trained on train only",
+    "model": "LightGBM, wide search",
+    "test": {
+      "pr_auc": {
+        "value": 0.1534,
+        "ci_low": 0.1208,
+        "ci_high": 0.202
+      },
+      "roc_auc": {
+        "value": 0.7938,
+        "ci_low": 0.7635,
+        "ci_high": 0.8214
+      },
+      "precision_top_5pct": 0.1897,
+      "recall_top_20pct": 0.4855,
+      "high_tier_fraud_rate": 0.1829,
+      "baseline_pr_auc": 0.1441
+    },
+    "note": "First look at the test period. The 8-trial dry run before this full run picked the identical model (same best trial) and printed the identical result, so it is counted as the same look. Bundle not committed; reproduce with `git checkout 9e6d2d5 && make train`.",
+    "look": 1
+  },
+  {
+    "evaluated_on": "2026-12-10",
+    "version": "dry run (not kept)",
+    "git_commit": "uncommitted protocol v2 code",
+    "config_id": "v2-dry-run-8-trials",
+    "protocol": "v2 dry run: 8 Optuna trials per family and 200 bootstrap resamples. The --fast mode evaluated the test period by mistake; the result was not used for any decision, and fast mode now stops before the test period",
+    "model": "LightGBM, wide search, Age kept",
+    "test": {
+      "pr_auc": {
+        "value": 0.2062,
+        "ci_low": 0.1578,
+        "ci_high": 0.2688
+      },
+      "roc_auc": {
+        "value": 0.8162,
+        "ci_low": 0.7887,
+        "ci_high": 0.8396
+      },
+      "precision_top_5pct": 0.1983,
+      "recall_top_20pct": 0.558,
+      "high_tier_fraud_rate": 0.2429,
+      "baseline_pr_auc": 0.1468
+    },
+    "note": "Unplanned look, recorded for completeness.",
+    "look": 2
+  }
+]

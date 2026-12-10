@@ -43,6 +43,10 @@ def ci(d: dict[str, float], digits: int = 3) -> str:
     return f"{d['value']:.{digits}f} (95% CI {d['ci_low']:.{digits}f}–{d['ci_high']:.{digits}f})"
 
 
+def interval(d: dict[str, float]) -> str:
+    return f"{d['ci_low']:+.3f} to {d['ci_high']:+.3f}"
+
+
 def table(headers: list[str], rows: list[list[Any]]) -> str:
     out = ["| " + " | ".join(headers) + " |", "|" + "|".join("---" for _ in headers) + "|"]
     out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows]
@@ -57,15 +61,47 @@ def diff_phrase(d: dict[str, float], better: str, worse: str) -> str:
     return "within noise (the 95% interval includes zero)"
 
 
+def _example_sentence(f: str, reason_spec: dict[str, Any]) -> str:
+    reasons = reason_spec["features"]
+    grouped = {x: g for g in reason_spec.get("groups", []) for x in g["features"]}
+    t_ = reasons[f]
+    if f in grouped:
+        g = grouped[f]
+        parts = {k: next(iter(v.values())) for k, v in g["phrases"].items()}
+        others = " and ".join(x for x in g["features"] if x != f)
+        return g["template"].format(**parts) + f" (shown together with {others})"
+    if f in EXAMPLE_VALUES and str(EXAMPLE_VALUES[f]) in t_.get("values", {}):
+        return str(t_["values"][str(EXAMPLE_VALUES[f])])
+    if t_.get("values"):
+        if "Yes" in t_["values"]:
+            return str(t_["values"]["Yes"])
+        return str(next(iter(t_["values"].values()))).replace("{display}", "Acura")
+    if "default" in t_:
+        return str(t_["default"]).replace("{display}", "Ferrari")
+    return (
+        str(t_["ranges"][-1]["text"])
+        .replace("{weeks}", "6")
+        .replace("{months}", "3")
+        .replace("{value}", "500")
+    )
+
+
 def render_model_card(bundle: Path) -> str:
     m = _load(bundle, "metrics.json")
     manifest = _load(bundle, "manifest.json")
     fair = _load(bundle, "fairness.json")
     split = _load(bundle, "split_report.json")
     issues = _load(bundle, "data_issues.json")
+    history = (
+        _load(bundle, "test_evaluations.json")
+        if (bundle / "test_evaluations.json").exists()
+        else []
+    )
+    reason_spec = _load(bundle, "reasons.json")
     t = m["test"]
-    v = m["validation"]
-    fam = FAMILY_LABEL[m["model"]["family"]]
+    cv = m["cv"]
+    model = m["model"]
+    setup = model["label"]
     base_rate = t["base_rate"]
     high = next(r for r in t["tiers"] if r["tier"] == "high")
     med = next(r for r in t["tiers"] if r["tier"] == "medium")
@@ -73,6 +109,10 @@ def render_model_card(bundle: Path) -> str:
     rs = m["random_split"]
     s = split["splits"]
     gaps = split["gap_summary"]
+    dev_rows = s["train"]["rows"] + s["val"]["rows"]
+    dev_fraud = s["train"]["fraud"] + s["val"]["fraud"]
+    this_look = next((h for h in history if h["version"] == m["version"]), None)
+    earlier = [h for h in history if h is not this_look]
 
     L: list[str] = []
     w = L.append
@@ -86,8 +126,8 @@ def render_model_card(bundle: Path) -> str:
     w("## 1. Summary")
     w("")
     w(
-        f"- **Model:** {fam}, version `{m['version']}`, trained on claims filed {s['train']['start']} to "
-        f"{s['train']['end']} and evaluated once on the later test period ({s['test']['start']} to {s['test']['end']})."
+        f"- **Model:** {setup} (version `{m['version']}`), trained on claims filed {s['train']['start']} to "
+        f"{s['val']['end']} and evaluated on the later test period ({s['test']['start']} to {s['test']['end']})."
     )
     w(
         "- **What it does:** ranks incoming auto claims by fraud risk so the team looks at the riskiest first. "
@@ -101,17 +141,25 @@ def render_model_card(bundle: Path) -> str:
         f"{pct(high['share_of_all_fraud'] + med['share_of_all_fraud'])} of the fraud."
     )
     w(
-        f"- **Ranking quality (PR-AUC):** {ci(t['pr_auc'])} on the test period, against a base rate of "
-        f"{num(base_rate)}. ROC-AUC {ci(t['roc_auc'])}."
+        f"- **Ranking quality (PR-AUC):** {ci(t['pr_auc'])} on the test period, against {num(base_rate)} for a "
+        f"random ordering. ROC-AUC {ci(t['roc_auc'])}."
     )
     w(
         f"- **Against the logistic baseline:** PR-AUC {num(t['baseline']['pr_auc']['value'])}; the difference "
-        f"({diff['diff']:+.3f}, 95% CI {diff['ci_low']:+.3f} to {diff['ci_high']:+.3f}) is "
+        f"({diff['diff']:+.3f}, 95% CI {interval(diff)}) is "
         f"{diff_phrase(diff, 'in the final model’s favour', 'in the baseline’s favour')}."
     )
+    if this_look is not None and earlier:
+        prev = earlier[-1]
+        w(
+            f"- **This is evaluation {this_look['look']} of the test period.** The previous one "
+            f"({prev['model']}, {prev['protocol'].split(':')[0]}) scored PR-AUC {ci(prev['test']['pr_auc'])}. "
+            "Every evaluation is listed in section 9.1."
+        )
     w(
-        f"- **Random split would overstate it:** the same model on random splits scores PR-AUC "
-        f"{num(rs['pr_auc_mean'])} ± {num(rs['pr_auc_sd'])}, {num(rs['gap_pr_auc'])} higher than on the later time period."
+        f"- **A random split would overstate it:** the same setup on random splits scores PR-AUC "
+        f"{num(rs['pr_auc_mean'])} ± {num(rs['pr_auc_sd'])}, {num(rs['gap_pr_auc'])} higher than on the later "
+        "time period."
     )
     w("")
     w("## 2. Intended use")
@@ -133,7 +181,7 @@ def render_model_card(bundle: Path) -> str:
     w(
         f"Kaggle *Vehicle Insurance Fraud Detection* (`fraud_oracle.csv`, SHA-256 `{manifest['data_sha256'][:16]}…`): "
         f"{manifest['data_rows']:,} claims from accident years 1994–1996, label `FraudFound_P`. "
-        "The file is not committed. No claim numbers, names, dates, amounts or descriptions exist in it; "
+        "The file is not committed. It has no claim numbers, names, dates, amounts or descriptions; "
         "the app's display fields are synthetic (see the README)."
     )
     w("")
@@ -171,8 +219,8 @@ def render_model_card(bundle: Path) -> str:
     w("")
     w(
         "Fraud rate by filing quarter. The swings are large, and claims filed in 1997 (late filings for 1996 "
-        "accidents) contain almost no fraud, which looks like investigations still open when the data was pulled. "
-        "Treat test-period numbers with that in mind."
+        "accidents) contain almost no fraud, which looks like investigations still open when the data was "
+        "pulled. Treat test-period numbers with that in mind."
     )
     w("")
     w(
@@ -182,21 +230,21 @@ def render_model_card(bundle: Path) -> str:
         )
     )
     w("")
-    w("## 4. Time-based split")
+    w("## 4. Time periods")
     w("")
     w(
         "Claims are ordered by a rebuilt filing date (year, claim month, week of month and weekday; a claim month "
         "before the accident month means the next year). Cuts fall on date boundaries, so no date appears in two "
-        f"splits. {split['dropped_rows']} {'row' if split['dropped_rows'] == 1 else 'rows'} without a claim "
-        "date were dropped first."
+        f"periods. {split['dropped_rows']} {'row' if split['dropped_rows'] == 1 else 'rows'} without a claim date "
+        "were dropped first."
     )
     w("")
     w(
         table(
-            ["Split", "Filed from", "Filed to", "Claims", "Share", "Fraud", "Fraud rate"],
+            ["Period", "Filed from", "Filed to", "Claims", "Share", "Fraud", "Fraud rate"],
             [
                 [
-                    k.capitalize() if k != "val" else "Validation",
+                    {"train": "Train", "val": "Validation", "test": "Test (sealed)"}[k],
                     d["start"],
                     d["end"],
                     f"{d['rows']:,}",
@@ -210,8 +258,40 @@ def render_model_card(bundle: Path) -> str:
     )
     w("")
     w(
-        f"Test-period PR-AUC rests on {t['fraud']} fraud cases. The bootstrap 95% interval half-width is "
-        f"{num(t['pr_auc_ci_half_width'])} ({'within' if t['pr_auc_ci_stable'] else 'outside'} the agreed ±0.06 limit)."
+        f"Train and validation together form the **development period** ({dev_rows:,} claims, {dev_fraud} fraud). "
+        "All tuning, model choice, calibration and thresholds use only the development period, through "
+        "expanding-window time folds: the period is cut into equal, date-aligned chunks, and each of the last "
+        "four is predicted by a model trained on everything before it."
+    )
+    w("")
+    w(
+        table(
+            [
+                "Fold",
+                "Trained on claims filed",
+                "Training claims (fraud)",
+                "Predicts claims filed",
+                "Claims (fraud)",
+            ],
+            [
+                [
+                    f["fold"],
+                    f"{f['train_start']} to {f['train_end']}",
+                    f"{f['train_rows']:,} ({f['train_fraud']})",
+                    f"{f['val_start']} to {f['val_end']}",
+                    f"{f['val_rows']:,} ({f['val_fraud']})",
+                ]
+                for f in cv["folds"]
+            ],
+        )
+    )
+    w("")
+    fold_fraud = sum(f["val_fraud"] for f in cv["folds"])
+    w(
+        f"Model comparisons rest on {fold_fraud} out-of-fold fraud cases, against {s['val']['fraud']} in the "
+        f"single validation period. The test period has {t['fraud']} fraud cases; the bootstrap 95% half-width "
+        f"of test PR-AUC is {num(t['pr_auc_ci_half_width'])} ({'within' if t['pr_auc_ci_stable'] else 'outside'} "
+        "the agreed ±0.06 limit)."
     )
     w("")
     w(
@@ -228,36 +308,29 @@ def render_model_card(bundle: Path) -> str:
         "Every model input has a sentence an adjuster understands; features without one are not in the model."
     )
     w("")
-    reason_spec = _load(bundle, "reasons.json")
-    reasons = reason_spec["features"]
-    grouped = {f: g for g in reason_spec.get("groups", []) for f in g["features"]}
-    rows = []
-    for f in m["model"]["features"]:
-        t_ = reasons[f]
-        if f in grouped:
-            g = grouped[f]
-            parts = {k: next(iter(v.values())) for k, v in g["phrases"].items()}
-            example = (
-                g["template"].format(**parts)
-                + " (shown together with "
-                + (" and ".join(x for x in g["features"] if x != f))
-                + ")"
-            )
-        elif f in EXAMPLE_VALUES and str(EXAMPLE_VALUES[f]) in t_.get("values", {}):
-            example = t_["values"][str(EXAMPLE_VALUES[f])]
-        elif t_.get("values"):
-            example = next(iter(t_["values"].values())).replace("{display}", "Acura")
-        elif "default" in t_:
-            example = t_["default"].replace("{display}", "Ferrari")
-        else:
-            example = (
-                t_["ranges"][-1]["text"]
-                .replace("{weeks}", "6")
-                .replace("{months}", "3")
-                .replace("{value}", "500")
-            )
-        rows.append([f"`{f}`", example])
-    w(table(["Feature", "Example sentence"], rows))
+    w(
+        table(
+            ["Feature", "Example sentence"],
+            [[f"`{f}`", _example_sentence(f, reason_spec)] for f in model["features"]],
+        )
+    )
+    flags = [
+        f
+        for f in model["features"]
+        if f
+        in {
+            g
+            for g in reason_spec["features"]
+            if "Yes" in reason_spec["features"][g].get("values", {})
+        }
+    ]
+    if flags:
+        w("")
+        w(
+            "Guideline flags are yes/no inputs computed by the scoring runtime from the raw fields, so training "
+            'and serving use the same rule. When a flag is "Yes" it is shown instead of the fields it is built '
+            "from, so the reasons don't repeat themselves."
+        )
     w("")
     ex = m["excluded_features"]
     w("**Not in the model:**")
@@ -278,47 +351,97 @@ def render_model_card(bundle: Path) -> str:
     w(f"- No plain-English meaning: {', '.join(f'`{x}`' for x in ex['no_plain_sentence'])}.")
     ad = m["age_decision"]
     w(
-        f"- **Age:** {ad['decision']}. Rule agreed in M0: {ad['rule']}. With Age, validation PR-AUC "
-        f"{num(ad['val_pr_auc_with_age'])}; without, {num(ad['val_pr_auc_without_age'])} "
-        f"(change {ad['change_when_removed']:+.3f}, {FAMILY_LABEL[ad['model']]})."
+        f"- **Age:** {ad['decision']}. Rule agreed in M0: {ad['rule']}. With Age, {num(ad['cv_pr_auc_with_age'])}; "
+        f"without, {num(ad['cv_pr_auc_without_age'])} (change {ad['change_when_removed']:+.3f}, "
+        f"{FAMILY_LABEL[ad['model']]})."
     )
     w("")
     w("## 6. Training and model selection")
     w("")
     w(
-        f"Logistic regression baseline (one indicator per band, missing-age flag, L2 chosen on validation), then "
-        f"XGBoost and LightGBM tuned with Optuna (TPE, seed {manifest['seed']}, "
-        f"{v['tuning']['xgboost']['trials']} trials each) on **validation PR-AUC only**. The test period was not "
-        "used for tuning, selection, calibration or thresholds."
+        f"Protocol: {m['protocol']}. Logistic regression is the baseline (one indicator per band, a missing-age "
+        "flag, L2 strength chosen on the folds). XGBoost and LightGBM are tuned with Optuna (TPE, seed "
+        f"{manifest['seed']}, {m['config']['optuna_trials']} trials) on the **mean PR-AUC across the four folds**."
     )
     w("")
     w(
         table(
             [
                 "Model",
-                "Validation PR-AUC (final features)",
-                "Validation PR-AUC (candidate set incl. Age)",
+                "Mean fold PR-AUC, all candidate features",
+                "Mean fold PR-AUC, chosen features",
             ],
             [
-                [FAMILY_LABEL[k], num(d["val_pr_auc"]), num(v["tuning_candidate_set"][k])]
-                for k, d in v["tuning"].items()
+                [FAMILY_LABEL[k], num(cv["tuning_candidate_set"][k]), num(d["cv_pr_auc"])]
+                for k, d in cv["tuning"].items()
             ],
         )
     )
     w("")
-    w(f"Selected: **{fam}** (highest validation PR-AUC). Hyperparameters:")
+    w(
+        "Changes were then tried in a fixed order and adopted only if the paired bootstrap 95% interval of the "
+        "gain (resampling claims within each fold) was above zero:"
+    )
+    w("")
+    w(
+        table(
+            ["Step", "Setup", "Mean fold PR-AUC", "Change", "95% interval", "Adopted"],
+            [
+                [e["step"], e["setup"], num(e["cv_pr_auc"]), "", "", ""]
+                for e in cv["experiments"][:1]
+            ]
+            + [
+                [
+                    e["step"],
+                    e["setup"],
+                    num(e["cv_pr_auc"]),
+                    f"{e['change']['diff']:+.3f}",
+                    interval(e["change"]),
+                    "**yes**" if e["adopted"] else "no",
+                ]
+                for e in cv["experiments"][1:]
+            ],
+        )
+    )
+    w("")
+    w(f"**Chosen: {setup}**, refit on the whole development period. Hyperparameters:")
     w("")
     w("```json")
-    w(json.dumps(m["model"]["params"], indent=2))
+    w(json.dumps({FAMILY_LABEL[c["family"]]: c["params"] for c in model["components"]}, indent=2))
     w("```")
+    w("")
+    w(
+        table(
+            ["Fold", "Chosen setup PR-AUC", "Logistic baseline PR-AUC"],
+            [
+                [i + 1, num(a), num(b)]
+                for i, (a, b) in enumerate(
+                    zip(cv["per_fold_pr_auc"], cv["baseline_per_fold_pr_auc"], strict=True)
+                )
+            ]
+            + [
+                [
+                    "**Mean**",
+                    f"**{num(cv['mean_pr_auc'])}**",
+                    f"**{num(cv['baseline_mean_pr_auc'])}**",
+                ]
+            ],
+        )
+    )
+    w("")
+    cb = cv["chosen_minus_baseline"]
+    w(
+        f"Across the folds the chosen setup leads the baseline by {cb['diff']:+.3f} (95% CI {interval(cb)}). "
+        "Fold scores vary a lot between periods, which matches the unstable label in section 3."
+    )
     w("")
     w("## 7. Calibration")
     w("")
-    c = v["calibration"]
+    c = cv["calibration"]
     w(
-        f"Platt and isotonic calibration were compared by 5-fold cross-fitted Brier score on validation "
-        f"(Platt {num(c['cv_brier']['platt'], 5)}, isotonic {num(c['cv_brier']['isotonic'], 5)}); "
-        f"**{c['method']}** was chosen and fit on all of validation."
+        f"Platt and isotonic calibration were compared by 5-fold cross-fitted Brier score on the pooled "
+        f"out-of-fold scores (Platt {num(c['cv_brier']['platt'], 5)}, isotonic {num(c['cv_brier']['isotonic'], 5)}); "
+        f"**{c['method']}** was chosen and fit on all of them."
     )
     w("")
     w(
@@ -326,7 +449,7 @@ def render_model_card(bundle: Path) -> str:
             ["Brier score", "Before calibration", "After calibration"],
             [
                 [
-                    "Validation (in-sample for the calibrator)",
+                    "Out-of-fold (in-sample for the calibrator)",
                     num(c["val_brier_uncalibrated"], 5),
                     num(c["val_brier_calibrated_in_sample"], 5),
                 ],
@@ -356,17 +479,18 @@ def render_model_card(bundle: Path) -> str:
     w("")
     ts = m["thresholds"]["target_shares"]
     w(
-        f"Thresholds were set on validation so roughly the top {pct(ts['high'], 0)} of claims are High (SIU), "
-        f"the next {pct(ts['medium'], 0)} Medium (manual review) and the rest Low (approve). "
-        "A claim's percentile is the share of validation-period claims with a lower score "
-        '("Higher risk than 97% of claims"), capped at 99.'
+        f"Thresholds were set on the pooled out-of-fold scores so roughly the top {pct(ts['high'], 0)} of claims "
+        f"are High (SIU), the next {pct(ts['medium'], 0)} Medium (manual review) and the rest Low (approve). A "
+        "claim's percentile is the share of those reference claims with a lower score (\"Higher risk than 97% "
+        'of claims"), capped at 99. The final model is refit on more data than the fold models, so its test '
+        "shares can drift from 5/15/80; the table shows by how much."
     )
     w("")
     w(
         table(
             [
                 "Tier",
-                "Validation share",
+                "Out-of-fold share",
                 "Test share",
                 "Test claims",
                 "Test fraud",
@@ -377,7 +501,7 @@ def render_model_card(bundle: Path) -> str:
             [
                 [
                     TIER_LABEL[r["tier"]],
-                    pct(vr["share"]),
+                    pct(o["share"]),
                     pct(r["share"]),
                     r["claims"],
                     r["fraud"],
@@ -385,17 +509,17 @@ def render_model_card(bundle: Path) -> str:
                     f"{r['lift']}×",
                     pct(r["share_of_all_fraud"]),
                 ]
-                for r, vr in zip(t["tiers"], v["tiers"], strict=True)
+                for r, o in zip(t["tiers"], cv["oof_tiers"], strict=True)
             ],
         )
     )
     w("")
-    w("## 9. Test-period results (evaluated once)")
+    w("## 9. Test-period results")
     w("")
     b = t["baseline"]
     w(
         table(
-            ["Measure", fam + " (final)", "Logistic baseline"],
+            ["Measure", "Final (" + setup + ")", "Logistic baseline"],
             [
                 ["PR-AUC", ci(t["pr_auc"]), ci(b["pr_auc"])],
                 ["ROC-AUC", ci(t["roc_auc"]), ci(b["roc_auc"])],
@@ -421,22 +545,73 @@ def render_model_card(bundle: Path) -> str:
         f"{t['at_thresholds']['high']['flagged']} claims (precision {pct(t['at_thresholds']['high']['precision'])}, "
         f"recall {pct(t['at_thresholds']['high']['recall'])}); High or Medium flags "
         f"{t['at_thresholds']['high_or_medium']['flagged']} (precision "
-        f"{pct(t['at_thresholds']['high_or_medium']['precision'])}, recall {pct(t['at_thresholds']['high_or_medium']['recall'])})."
+        f"{pct(t['at_thresholds']['high_or_medium']['precision'])}, recall "
+        f"{pct(t['at_thresholds']['high_or_medium']['recall'])})."
     )
     w("")
     w(
-        f"Paired bootstrap, final minus baseline PR-AUC: {diff['diff']:+.3f} (95% CI {diff['ci_low']:+.3f} to "
-        f"{diff['ci_high']:+.3f}); the final model was ahead in {pct(diff['share_a_better'], 0)} of resamples."
+        f"Paired bootstrap, final minus baseline PR-AUC: {diff['diff']:+.3f} (95% CI {interval(diff)}); "
+        f"the final model was ahead in {pct(diff['share_a_better'], 0)} of resamples."
     )
     w("")
     w("![Precision-recall curves](../ml/artifacts/" + m["version"] + "/plots/pr_curve_test.png)")
+    if history:
+        w("")
+        w("### 9.1 Every evaluation on the test period")
+        w("")
+        w(
+            "The training pipeline appends each test-period evaluation to `ml/test_evaluations.json`. A rerun of "
+            "an identical setup replaces its own entry, because it reproduces the same result. Changes between "
+            "evaluations were chosen on the development period only, but each extra look at the test period "
+            "makes its numbers slightly less independent; read later rows with that in mind."
+        )
+        w("")
+        w(
+            table(
+                [
+                    "Look",
+                    "Date",
+                    "Version",
+                    "Protocol",
+                    "Model",
+                    "PR-AUC (95% CI)",
+                    "ROC-AUC",
+                    "Precision, top 5%",
+                    "Recall, top 20%",
+                    "High-tier fraud rate",
+                    "Baseline PR-AUC",
+                ],
+                [
+                    [
+                        h["look"],
+                        h["evaluated_on"],
+                        f"`{h['version']}`",
+                        h["protocol"].split(":")[0],
+                        h["model"],
+                        ci(h["test"]["pr_auc"]),
+                        num(h["test"]["roc_auc"]["value"]),
+                        pct(h["test"]["precision_top_5pct"]),
+                        pct(h["test"]["recall_top_20pct"]),
+                        pct(h["test"]["high_tier_fraud_rate"]),
+                        num(h["test"]["baseline_pr_auc"]),
+                    ]
+                    for h in history
+                ],
+            )
+        )
+        w("")
+        for h in history:
+            note = f" {h['note']}" if h.get("note") else ""
+            w(
+                f"- Look {h['look']} ({h['protocol'].split(':')[0]}): {h['protocol'].split(':', 1)[1].strip()}.{note}"
+            )
     w("")
     w("## 10. Random split versus time split")
     w("")
     w(
-        "The same features and hyperparameters, trained on the 70% part of stratified random 70/15/15 splits "
-        "of the whole dataset and evaluated on a 15% part. "
-        "A random split mixes future claims into training, so it looks better than what a model sees in production."
+        "The same setup and hyperparameters, trained on a stratified random 85% of the whole dataset and "
+        "evaluated on the other 15%. A random split mixes future claims into training, so it looks better than "
+        "what a model sees in production."
     )
     w("")
     w(
@@ -473,39 +648,31 @@ def render_model_card(bundle: Path) -> str:
     w("")
     w(
         "For context, the earlier capstone project reported test PR-AUC 0.244 (95% CI 0.170–0.327) on a random "
-        "80/10/10 split with different features; that figure is not comparable with the time-split number above."
+        "80/10/10 split with different features (including calendar fields and supplements); that figure is not "
+        "comparable with the time-split number above."
     )
     w("")
-    w("## 11. Ablations (validation period)")
+    w("## 11. Ablations (time folds)")
     w("")
+    ar = m["ablation_reference"]
     w(
-        f"Each row makes one change to the final feature set and **re-tunes** {fam} with the same Optuna budget, "
-        "so every variant gets the same benefit from tuning on validation. Change is variant minus final, with a "
-        f"paired-bootstrap 95% interval. With {s['val']['fraud']} validation fraud cases these intervals only "
-        "cover sampling noise, not tuning noise, so treat differences under about 0.03 as noise. The last column "
-        "refits with the final model's own hyperparameters instead; it is biased towards the final set and is "
-        "shown only to make that bias visible."
+        f"Each row makes one change to the chosen feature set and **re-tunes** {FAMILY_LABEL[ar['family']]} on the "
+        f"same folds with the same budget, compared with {FAMILY_LABEL[ar['family']]} on the chosen features "
+        f"(mean fold PR-AUC {num(ar['cv_pr_auc'])}). Intervals are paired bootstrap 95% intervals; they cover "
+        "sampling noise, not tuning noise, so treat small differences as noise."
     )
     w("")
     w(
         table(
-            [
-                "Change",
-                "Validation PR-AUC (re-tuned)",
-                "Change vs final",
-                "95% interval",
-                "Reading",
-                "With final's hyperparameters",
-            ],
-            [["Final feature set", num(v["pr_auc"]), "", "", "", num(v["pr_auc"])]]
+            ["Change", "Mean fold PR-AUC", "Change", "95% interval", "Reading"],
+            [["Chosen feature set", num(ar["cv_pr_auc"]), "", "", ""]]
             + [
                 [
                     a["label"],
-                    num(a["val_pr_auc"]),
+                    num(a["cv_pr_auc"]),
                     f"{a['change_vs_final']['diff']:+.3f}",
-                    f"{a['change_vs_final']['ci_low']:+.3f} to {a['change_vs_final']['ci_high']:+.3f}",
+                    interval(a["change_vs_final"]),
                     diff_phrase(a["change_vs_final"], "helps", "hurts"),
-                    num(a.get("fixed_params_val_pr_auc")),
                 ]
                 for a in m["ablations"]
             ],
@@ -520,7 +687,7 @@ def render_model_card(bundle: Path) -> str:
         "30 claims or fewer than 5 referrals are listed but not judged. "
         + (
             "Sex and marital status are not model inputs; age is."
-            if "Age" in m["model"]["features"]
+            if "Age" in model["features"]
             else "Age, sex and marital status are not model inputs, so any gap comes through other features."
         )
         + " The interval on the lowest/highest ratio comes from resampling claims; it leans low, because "
@@ -543,12 +710,12 @@ def render_model_card(bundle: Path) -> str:
                 if g["passes_80_rule"] is None
                 else ("passes" if g["passes_80_rule"] else "**fails**")
             )
-            w("")
             ci_txt = (
                 f" (95% CI {g['min_max_ratio_ci'][0]:.2f}–{g['min_max_ratio_ci'][1]:.2f})"
                 if g.get("min_max_ratio_ci")
                 else ""
             )
+            w("")
             w(
                 f"**{label}:** lowest/highest referral ratio {num(g['min_max_ratio'])}{ci_txt}, {verdict} the 80% rule. Reference group: {g['reference_group']}."
             )
@@ -628,10 +795,11 @@ def render_model_card(bundle: Path) -> str:
     w("## 13. Explanations")
     w("")
     w(
-        "Reasons come from exact TreeSHAP contributions computed by the booster itself (log-odds, before "
-        "calibration), summed per source feature. Coverage and vehicle category are summed together and shown "
-        'as one sentence ("All-perils (comprehensive) policy on a sedan"), because the two are tangled in this '
-        "data. The app shows the top three that push risk up. Average absolute contribution on the test period:"
+        "Reasons come from exact TreeSHAP contributions computed by the boosters themselves (log-odds, before "
+        "calibration; for an average of models, the same average of their contributions), summed per source "
+        'feature. Coverage and vehicle category are summed together and shown as one sentence ("All-perils '
+        '(comprehensive) policy on a sedan"), because the two are tangled in this data. The app shows the top '
+        "three that push risk up. Average absolute contribution on the test period:"
     )
     w("")
     w(
@@ -643,7 +811,9 @@ def render_model_card(bundle: Path) -> str:
     w("")
     w("### Five test-period claims")
     w("")
-    w("The actual outcome is shown here for review only; the app never shows it.")
+    w(
+        "Picked by rank, not by outcome. The actual outcome is shown here for review only; the app never shows it."
+    )
     w("")
     for e in m["examples"]:
         reasons_md = "; ".join(e["reasons"]) if e["reasons"] else "no factor pushes risk up"
@@ -658,19 +828,17 @@ def render_model_card(bundle: Path) -> str:
     w("## 14. Limitations")
     w("")
     w(
-        f"- Small numbers: {s['val']['fraud']} fraud cases in validation and {t['fraud']} in test, so every metric has a wide interval."
+        f"- Small numbers: {fold_fraud} out-of-fold fraud cases for model choice and {t['fraud']} in the test period, so every metric has a wide interval."
     )
     w(
-        f"- Tuning noise: the selected {fam} configuration scored {num(v['pr_auc'])} on validation and "
-        f"{num(t['pr_auc']['value'])} on test. With this few positives, the tuner partly selects for validation "
-        "noise; the test number is the one to trust, and the final model's lead over the logistic baseline is "
-        f"{diff_phrase(diff, 'real but small', 'negative')}."
+        "- The fraud label swings between quarters and looks immature for the latest claims; the test period includes some of them. This limits how well any model can score on this data."
     )
+    if len(history) > 1:
+        w(
+            f"- The test period has been evaluated {len(history)} times (section 9.1). Changes between evaluations were chosen on the development period, but the later numbers are not a fully untouched estimate."
+        )
     w(
-        "- The fraud label swings between quarters and looks immature for the latest claims; the test period includes some of them."
-    )
-    w(
-        "- Validation was used for tuning, model choice, calibration and thresholds, so validation numbers are optimistic. Only the test-period numbers are headline numbers."
+        "- Calibration, thresholds and percentiles come from fold models trained on less data than the final model, so test tier shares drift from 5/15/80 (section 8)."
     )
     w(
         "- Dates are rebuilt from week-of-month and weekday fields that don't follow one calendar convention; the accident-to-claim gap is approximate."
