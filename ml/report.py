@@ -10,20 +10,32 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from model_runtime import resolve_bundle_dir
+from model_runtime import ReasonTemplates, resolve_bundle_dir
 
 from ml.config import ARTIFACTS_DIR, MODEL_CARD_PATH
+from ml.features import FLAG_NAMES
 
 TIER_LABEL = {"high": "High (SIU)", "medium": "Medium (manual review)", "low": "Low (approve)"}
 FAMILY_LABEL = {"xgboost": "XGBoost", "lightgbm": "LightGBM", "logistic": "Logistic regression"}
-# values that make a representative example sentence in the features table
-EXAMPLE_VALUES = {
+# values that make a representative (risk-raising) example sentence in the features table
+EXAMPLE_VALUES: dict[str, Any] = {
+    "Fault": "Policy Holder",
+    "VehiclePrice": "more than 69000",
+    "Make": "Accura",
+    "AgeOfVehicle": "new",
+    "Deductible": 500,
     "Days_Policy_Accident": "1 to 7",
     "Days_Policy_Claim": "15 to 30",
-    "NumberOfCars": "3 to 4",
-    "AddressChange_Claim": "under 6 months",
-    "VehiclePrice": "more than 69000",
     "PastNumberOfClaims": "none",
+    "AddressChange_Claim": "under 6 months",
+    "NumberOfCars": "3 to 4",
+    "AgentType": "External",
+    "PoliceReportFiled": "No",
+    "WitnessPresent": "No",
+    "AccidentArea": "Rural",
+    "Age": 22,
+    "claim_gap_days": 42,
+    **{flag: "Yes" for flag in FLAG_NAMES},
 }
 
 
@@ -70,8 +82,8 @@ def _example_sentence(f: str, reason_spec: dict[str, Any]) -> str:
         parts = {k: next(iter(v.values())) for k, v in g["phrases"].items()}
         others = " and ".join(x for x in g["features"] if x != f)
         return g["template"].format(**parts) + f" (shown together with {others})"
-    if f in EXAMPLE_VALUES and str(EXAMPLE_VALUES[f]) in t_.get("values", {}):
-        return str(t_["values"][str(EXAMPLE_VALUES[f])])
+    if f in EXAMPLE_VALUES:
+        return ReasonTemplates(reason_spec).sentence(f, EXAMPLE_VALUES[f])
     if t_.get("values"):
         if "Yes" in t_["values"]:
             return str(t_["values"]["Yes"])
@@ -235,8 +247,13 @@ def render_model_card(bundle: Path) -> str:
     w(
         "Claims are ordered by a rebuilt filing date (year, claim month, week of month and weekday; a claim month "
         "before the accident month means the next year). Cuts fall on date boundaries, so no date appears in two "
-        f"periods. {split['dropped_rows']} {'row' if split['dropped_rows'] == 1 else 'rows'} without a claim date "
-        "were dropped first."
+        f"periods. {split['dropped_rows']} "
+        + (
+            "row without a claim date was"
+            if split["dropped_rows"] == 1
+            else "rows without a claim date were"
+        )
+        + " dropped first."
     )
     w("")
     w(
@@ -314,17 +331,7 @@ def render_model_card(bundle: Path) -> str:
             [[f"`{f}`", _example_sentence(f, reason_spec)] for f in model["features"]],
         )
     )
-    flags = [
-        f
-        for f in model["features"]
-        if f
-        in {
-            g
-            for g in reason_spec["features"]
-            if "Yes" in reason_spec["features"][g].get("values", {})
-        }
-    ]
-    if flags:
+    if any(f in FLAG_NAMES for f in model["features"]):
         w("")
         w(
             "Guideline flags are yes/no inputs computed by the scoring runtime from the raw fields, so training "
