@@ -428,9 +428,13 @@ def render_model_card(bundle: Path) -> str:
         d = tc["lightgbm_minus_xgboost"]
         w(
             f"Between the two tree families: XGBoost {num(tc['xgboost_cv_pr_auc'])}, LightGBM "
-            f"{num(tc['lightgbm_cv_pr_auc'])} (LightGBM minus XGBoost {d['diff']:+.3f}, 95% CI {interval(d)}); "
-            f"{FAMILY_LABEL[tc['chosen']]} was used because {tc['why']}. The tie-break was agreed before this run: "
-            "XGBoost's depth-wise trees gave smoother effects on this data."
+            f"{num(tc['lightgbm_cv_pr_auc'])} (LightGBM minus XGBoost {d['diff']:+.3f}, 95% CI {interval(d)}): "
+            + (
+                "the two are within noise, so the tie-break agreed before this run picked XGBoost "
+                "(its depth-wise trees gave smoother effects on this data)."
+                if d["ci_low"] <= 0 <= d["ci_high"]
+                else f"{FAMILY_LABEL[tc['chosen']]} is better beyond noise, so it was used."
+            )
         )
         w("")
     w(f"**Chosen: {setup}**, refit on the whole development period. Hyperparameters:")
