@@ -14,8 +14,8 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -221,3 +221,41 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------------------
+# Insurance Claims Triage App
+# ---------------------------------------------------------------------------
+# Note: the Python template's `lib/` and `lib64/` above are anchored to the repo
+# root (/lib/) so they don't hide apps/web/src/lib/ (shadcn/ui utilities).
+
+# Secrets: never commit. .env.example is the only env file that is tracked.
+.env
+.env.*
+!.env.example
+
+# Data: the Kaggle dataset, generated seed caches and any CSV exports
+data/
+*.csv
+
+# ML experiment tracking (local MLflow file store)
+mlruns/
+mlartifacts/
+
+# Node / frontend
+node_modules/
+dist/
+*.tsbuildinfo
+.vite/
+
+# Test and coverage output
+coverage/
+.coverage
+htmlcov/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# OS / editor
+.DS_Store
+.vscode/
