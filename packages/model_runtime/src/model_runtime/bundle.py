@@ -1,0 +1,258 @@
+"""Load a versioned model bundle and score claims.
+
+A bundle directory (``ml/artifacts/<version>/``) holds JSON files plus the booster in
+its native format. ``manifest.json`` lists a SHA-256 per file; loading verifies them.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from model_runtime.encoding import Encoder, Standardizer
+from model_runtime.models import (
+    LightGBMModel,
+    LogisticModel,
+    MarginModel,
+    XGBoostModel,
+    sigmoid,
+)
+from model_runtime.reasons import ReasonTemplates
+
+MODEL_FILES = {"xgboost": "model.json", "lightgbm": "model.txt", "logistic": "model_logistic.json"}
+TIERS = ("high", "medium", "low")
+
+
+class BundleError(RuntimeError):
+    pass
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+@dataclass(frozen=True)
+class Calibrator:
+    method: str  # platt | isotonic | none
+    a: float = 1.0
+    b: float = 0.0
+    x: tuple[float, ...] = ()
+    y: tuple[float, ...] = ()
+
+    @staticmethod
+    def from_dict(d: Mapping[str, Any]) -> Calibrator:
+        return Calibrator(
+            method=d["method"],
+            a=float(d.get("a", 1.0)),
+            b=float(d.get("b", 0.0)),
+            x=tuple(d.get("x", ())),
+            y=tuple(d.get("y", ())),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        if self.method == "platt":
+            return {"method": "platt", "a": self.a, "b": self.b}
+        if self.method == "isotonic":
+            return {"method": "isotonic", "x": list(self.x), "y": list(self.y)}
+        return {"method": "none"}
+
+    def __call__(self, margin: np.ndarray) -> np.ndarray:
+        if self.method == "platt":
+            return sigmoid(self.a * margin + self.b)
+        if self.method == "isotonic":
+            return np.interp(margin, np.asarray(self.x), np.asarray(self.y))
+        return sigmoid(margin)
+
+
+@dataclass(frozen=True)
+class Reason:
+    feature: str
+    value: Any
+    sentence: str
+    contribution: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "feature": self.feature,
+            "value": self.value,
+            "sentence": self.sentence,
+            "contribution": round(self.contribution, 6),
+        }
+
+
+@dataclass(frozen=True)
+class ScoreResult:
+    risk_score: float  # calibrated probability: stored and evaluated, never shown in the UI
+    raw_margin: float
+    tier: str
+    percentile: int
+    reasons: list[Reason]
+    model_version: str
+    feature_vector: list[float] = field(repr=False)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "risk_score": round(self.risk_score, 6),
+            "raw_margin": round(self.raw_margin, 6),
+            "tier": self.tier,
+            "percentile": self.percentile,
+            "reasons": [r.to_dict() for r in self.reasons],
+            "model_version": self.model_version,
+            "feature_vector": [round(v, 6) for v in self.feature_vector],
+        }
+
+
+class ScoringModel:
+    """Everything needed to go from dataset-format claim features to a triage result."""
+
+    def __init__(
+        self,
+        *,
+        version: str,
+        encoder: Encoder,
+        model: MarginModel,
+        calibrator: Calibrator,
+        thresholds: Mapping[str, float],
+        reference: np.ndarray,
+        reasons: ReasonTemplates,
+        similarity: Standardizer,
+        top_reasons: int = 3,
+    ):
+        self.version = version
+        self.encoder = encoder
+        self.model = model
+        self.calibrator = calibrator
+        self.thresholds = {"high": float(thresholds["high"]), "medium": float(thresholds["medium"])}
+        self.reference = np.sort(np.asarray(reference, dtype=np.float64))
+        self.reasons = reasons
+        self.similarity = similarity
+        self.top_reasons = top_reasons
+        self._groups = encoder.column_groups()
+
+    # --- pieces -----------------------------------------------------------------------
+    def encode(self, records: Sequence[Mapping[str, Any]]) -> np.ndarray:
+        return self.encoder.transform(records)
+
+    def margin(self, records: Sequence[Mapping[str, Any]]) -> np.ndarray:
+        return self.model.margin(self.encode(records))
+
+    def tier_of(self, margin: np.ndarray) -> list[str]:
+        return [
+            "high"
+            if m >= self.thresholds["high"]
+            else "medium"
+            if m >= self.thresholds["medium"]
+            else "low"
+            for m in margin
+        ]
+
+    def percentile_of(self, margin: np.ndarray) -> np.ndarray:
+        """Share of reference (validation-period) claims with a strictly lower score, 0–99."""
+        below = np.searchsorted(self.reference, margin, side="left")
+        pct = np.floor(100.0 * below / len(self.reference)).astype(int)
+        return np.clip(pct, 0, 99)
+
+    def feature_contributions(self, x: np.ndarray) -> dict[str, np.ndarray]:
+        contrib = self.model.contributions(x)
+        return {name: contrib[:, idx].sum(axis=1) for name, idx in self._groups.items()}
+
+    # --- full scoring -----------------------------------------------------------------
+    def score(self, records: Sequence[Mapping[str, Any]]) -> list[ScoreResult]:
+        if not records:
+            return []
+        x = self.encode(records)
+        margin = self.model.margin(x)
+        prob = self.calibrator(margin)
+        tiers = self.tier_of(margin)
+        pct = self.percentile_of(margin)
+        per_feature = self.feature_contributions(x)
+        vectors = self.similarity.transform(x)
+        out: list[ScoreResult] = []
+        for i, rec in enumerate(records):
+            positives = sorted(
+                ((name, float(v[i])) for name, v in per_feature.items() if v[i] > 1e-9),
+                key=lambda kv: kv[1],
+                reverse=True,
+            )[: self.top_reasons]
+            reasons = [
+                Reason(name, rec.get(name), self.reasons.sentence(name, rec.get(name)), c)
+                for name, c in positives
+            ]
+            out.append(
+                ScoreResult(
+                    risk_score=float(prob[i]),
+                    raw_margin=float(margin[i]),
+                    tier=tiers[i],
+                    percentile=int(pct[i]),
+                    reasons=reasons,
+                    model_version=self.version,
+                    feature_vector=[float(v) for v in vectors[i]],
+                )
+            )
+        return out
+
+
+def load_bundle(path: str | Path, *, verify: bool = True) -> ScoringModel:
+    root = Path(path)
+    manifest_path = root / "manifest.json"
+    if not manifest_path.exists():
+        raise BundleError(f"No manifest.json in {root}")
+    manifest = json.loads(manifest_path.read_text())
+    if verify:
+        for name, expected in manifest["files"].items():
+            f = root / name
+            if not f.exists():
+                raise BundleError(f"Bundle file missing: {name}")
+            if sha256_file(f) != expected:
+                raise BundleError(f"Bundle file changed since training (hash mismatch): {name}")
+
+    pre = json.loads((root / "preprocessing.json").read_text())
+    encoder = Encoder.from_spec(pre)
+    model_type = manifest["model_type"]
+    model_file = root / MODEL_FILES[model_type]
+    model: MarginModel
+    if model_type == "xgboost":
+        model = XGBoostModel.load(model_file, encoder.columns)
+    elif model_type == "lightgbm":
+        model = LightGBMModel.load(model_file)
+    elif model_type == "logistic":
+        model = LogisticModel.load(model_file)
+    else:
+        raise BundleError(f"Unknown model type {model_type!r}")
+
+    thresholds = json.loads((root / "thresholds.json").read_text())
+    percentiles = json.loads((root / "percentiles.json").read_text())
+    return ScoringModel(
+        version=manifest["version"],
+        encoder=encoder,
+        model=model,
+        calibrator=Calibrator.from_dict(json.loads((root / "calibration.json").read_text())),
+        thresholds=thresholds,
+        reference=np.asarray(percentiles["reference_margins"]),
+        reasons=ReasonTemplates(json.loads((root / "reasons.json").read_text())),
+        similarity=Standardizer.from_dict(pre["similarity"]),
+    )
+
+
+def resolve_bundle_dir(artifacts_dir: str | Path, version: str | None = None) -> Path:
+    """Return ``artifacts_dir/<version>``, using the ``LATEST`` pointer when no version is given."""
+    root = Path(artifacts_dir)
+    if version is None:
+        latest = root / "LATEST"
+        if not latest.exists():
+            raise BundleError(f"No LATEST file in {root}; run `make train` first")
+        version = latest.read_text().strip()
+    bundle_dir = root / version
+    if not bundle_dir.is_dir():
+        raise BundleError(f"Model bundle {bundle_dir} not found")
+    return bundle_dir
