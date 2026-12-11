@@ -44,7 +44,7 @@ members = [
 model-runtime = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["ml/tests", "packages/model_runtime/tests", "packages/core/tests", "apps/scorer/tests", "apps/api/tests", "infra/seed/tests"]
+testpaths = ["ml/tests", "packages/model_runtime/tests", "packages/core/tests", "apps/scorer/tests", "apps/api/tests", "apps/worker/tests", "infra/seed/tests"]
 addopts = "-ra --import-mode=importlib"
 pythonpath = ["."]
 
@@ -61,4 +61,4 @@ python_version = "3.12"
 ignore_missing_imports = true
 warn_unused_ignores = true
 check_untyped_defs = true
-exclude = ["ml/tests/", "packages/model_runtime/tests/", "packages/core/tests/", "apps/scorer/tests/", "apps/api/tests/", "infra/seed/tests/"]
+exclude = ["ml/tests/", "packages/model_runtime/tests/", "packages/core/tests/", "apps/scorer/tests/", "apps/api/tests/", "apps/worker/tests/", "infra/seed/tests/", "conftest.py"]
