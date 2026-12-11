@@ -7,6 +7,7 @@ five most similar decided claims (nearest neighbours on the scorer's feature vec
 
 from __future__ import annotations
 
+import datetime as dt
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -143,7 +144,11 @@ def _chunk_for(session: Session, doc: str, section: str) -> GuidelineChunk | Non
 
 # --- the panel ------------------------------------------------------------------------------------
 def _days(n: int, unit: str = "day") -> str:
-    return f"{n} {unit}{'' if n == 1 else 's'}"
+    return f"{n:,} {unit}{'' if n == 1 else 's'}"
+
+
+def _date(d: dt.date | None) -> str:
+    return f"{d:%b} {d.day}, {d.year}" if d else ""
 
 
 def facts_panel(session: Session, claim_id: int) -> dict[str, Any]:
@@ -180,7 +185,7 @@ def facts_panel(session: Session, claim_id: int) -> dict[str, Any]:
                 "label": "Policy start to accident",
                 "value": f.policy_to_accident_days,
                 "text": f"Accident happened {_days(f.policy_to_accident_days)} after the policy started "
-                f"({policy.start_date.isoformat() if policy.start_date else ''})",
+                f"({_date(policy.start_date)})",
                 "source": f"{SOURCE_POLICY} (start date) and {SOURCE_INTAKE.lower()} (accident date)",
             }
         )
@@ -212,7 +217,7 @@ def facts_panel(session: Session, claim_id: int) -> dict[str, Any]:
                 "label": "Address change",
                 "value": f.address_change_days_before_claim,
                 "text": f"Address changed {_days(f.address_change_days_before_claim)} before the claim "
-                f"({policy.address_changed_on.isoformat() if policy.address_changed_on else ''})",
+                f"({_date(policy.address_changed_on)})",
                 "source": SOURCE_POLICY,
             }
         )
