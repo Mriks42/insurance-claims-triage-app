@@ -1,0 +1,76 @@
+# Guideline red flags shown in the investigation facts panel. Rule-based, no model and no LLM.
+# Each rule points at the guideline passage it comes from (document + section number) so the panel
+# can link to it. Only statements consistent with the claims data are turned into rules (see
+# CHANGELOG.md). The panel also shows how often each flag applies across decided claims, so that
+# common flags read as weak evidence.
+#
+# kinds:
+#   policy_to_accident_lte  {days}       accident within N days of the policy start
+#   policy_to_claim_lte     {days}       claim filed within N days of the policy start
+#   address_change_within   {days}       address changed within N days before the claim
+#   no_report_no_witness                 neither a police report nor a witness
+#   at_fault_no_report                   policyholder at fault and no police report
+#   value_and_coverage      {min_value, coverage}
+#   deductible_at_least     {amount}
+#   past_claims_more_than   {count}
+#   filed_after_at_least    {days}       claim filed N or more days after the accident
+#   all_of                  {rules}      every listed rule applies
+
+rules:
+  - id: new_policy_accident
+    title: Accident within 30 days of the policy starting
+    guideline: { doc: fraud_red_flags, section: "1.1" }
+    kind: policy_to_accident_lte
+    params: { days: 30 }
+
+  - id: claim_soon_after_inception
+    title: Claim filed within 7 days of the policy starting
+    guideline: { doc: policy_coverage_standards, section: "2.3" }
+    kind: policy_to_claim_lte
+    params: { days: 7 }
+
+  - id: recent_address_change
+    title: Address changed within a year before the claim
+    guideline: { doc: fraud_red_flags, section: "1.1" }
+    kind: address_change_within
+    params: { days: 365 }
+
+  - id: at_fault_no_report
+    title: Policyholder at fault with no police report
+    guideline: { doc: staged_accident_patterns, section: "3.1" }
+    kind: at_fault_no_report
+
+  - id: no_report_no_witness
+    title: No police report and no witness
+    guideline: { doc: fraud_red_flags, section: "1.3" }
+    kind: no_report_no_witness
+
+  - id: high_value_liability_only
+    title: Vehicle valued over $60,000 with liability-only cover
+    guideline: { doc: fraud_red_flags, section: "1.4" }
+    kind: value_and_coverage
+    params: { min_value: 60000, coverage: Liability }
+
+  - id: high_deductible
+    title: Deductible of $700 or more
+    guideline: { doc: policy_coverage_standards, section: "2.1" }
+    kind: deductible_at_least
+    params: { amount: 700 }
+
+  - id: several_past_claims
+    title: More than 2 previous claims on record
+    guideline: { doc: fraud_red_flags, section: "1.1" }
+    kind: past_claims_more_than
+    params: { count: 2 }
+
+  - id: late_filing
+    title: Claim filed 30 or more days after the accident
+    guideline: { doc: fraud_red_flags, section: "1.2" }
+    kind: filed_after_at_least
+    params: { days: 30 }
+
+  - id: address_change_fault_no_report
+    title: Recent address change, policyholder at fault and no police report
+    guideline: { doc: staged_accident_patterns, section: "3.6" }
+    kind: all_of
+    params: { rules: [recent_address_change, at_fault_no_report] }
