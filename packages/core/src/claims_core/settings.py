@@ -29,8 +29,12 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     llm_concurrency: int = 8
 
-    jwt_secret: SecretStr = SecretStr("change-me-in-production")
+    jwt_secret: SecretStr = SecretStr("local-dev-only-secret-change-me-in-production")
+    jwt_hours: int = 8
     demo_mode: bool = True
+    # bearer token for machine intake (the future phone agent files claims with source=phone)
+    intake_service_token: SecretStr | None = None
+    cors_origins: str = "http://localhost:5173,http://localhost:8080"
 
     # Seeding
     seed_data_path: str = "data/fraud_oracle.csv"
