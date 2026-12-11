@@ -1,0 +1,23 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+/* Calm neutral palette (zinc) with one accent (indigo). Colour is reserved for tier and status badges. */
+@theme {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-accent: #4f46e5;
+  --color-accent-hover: #4338ca;
+  --color-accent-soft: #eef2ff;
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; }
+  body { @apply bg-zinc-50 text-zinc-900 text-sm; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+}
+
+/* Brief markdown */
+.prose-brief p { @apply my-2 leading-relaxed; }
+.prose-brief ul { @apply my-2 list-disc pl-5 space-y-1; }
+.prose-brief ol { @apply my-2 list-decimal pl-5 space-y-1; }
+.prose-brief strong { @apply font-semibold text-zinc-900; }
+.prose-brief li { @apply leading-relaxed; }
