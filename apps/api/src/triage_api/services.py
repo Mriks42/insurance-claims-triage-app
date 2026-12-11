@@ -8,6 +8,7 @@ from decimal import Decimal
 from claims_core import jobs
 from claims_core.audit import record
 from claims_core.enums import (
+    CLOSED_STATUSES,
     OPEN_STATUSES,
     ActorType,
     CaseStatus,
@@ -240,6 +241,12 @@ def timeline(db: Session, claim_id: int, include_views: bool = False) -> list[Ti
     for a, u in db.execute(q.order_by(AuditLog.at, AuditLog.id)).all():
         label = ACTION_LABELS.get(a.action, a.action.replace(".", " ").capitalize())
         d = a.details or {}
+        if (
+            not include_views
+            and a.action == "case.status_changed"
+            and d.get("to") in CLOSED_STATUSES
+        ):
+            continue  # the decision entry says it; the activity log keeps both
         if a.action == "case.status_changed" and "to" in d:
             label = f"{STATUS_LABELS.get(d.get('from', ''), d.get('from'))} → {STATUS_LABELS.get(d['to'], d['to'])}"
         elif a.action == "score.created":
@@ -263,6 +270,21 @@ def timeline(db: Session, claim_id: int, include_views: bool = False) -> list[Ti
     return items
 
 
+VIEW_WINDOW = dt.timedelta(minutes=10)
+
+
+def _viewed_recently(db: Session, user: User, claim_id: int, now: dt.datetime) -> bool:
+    """One audit entry per person per claim per sitting: an open tab refetches every 30 seconds."""
+    last = db.scalar(
+        select(func.max(AuditLog.at)).where(
+            AuditLog.claim_id == claim_id,
+            AuditLog.actor_id == user.id,
+            AuditLog.action == "claim.viewed",
+        )
+    )
+    return last is not None and now - last < VIEW_WINDOW
+
+
 def claim_detail(db: Session, user: User, claim_id: int, *, log_view: bool = True) -> ClaimDetail:
     claim, c = load_claim(db, claim_id)
     s = current_score(db, claim_id)
@@ -271,7 +293,7 @@ def claim_detail(db: Session, user: User, claim_id: int, *, log_view: bool = Tru
         select(Decision).where(Decision.claim_id == claim_id).order_by(Decision.decided_at.desc())
     ).first()
     now = utcnow()
-    if log_view:
+    if log_view and not _viewed_recently(db, user, claim_id, now):
         record(db, "claim.viewed", claim_id=claim_id, actor_id=user.id)
     tasks = db.scalars(
         select(Task).where(Task.claim_id == claim_id).order_by(Task.created_at.desc())

@@ -65,6 +65,15 @@ def test_viewing_a_claim_is_audited(client: TestClient, world: Any) -> None:
     assert "claim.viewed" in audit_actions(cid)
 
 
+def test_a_refetching_tab_is_one_view_per_person(client: TestClient, world: Any) -> None:
+    cid = world.claims["scored_low"]
+    sup, adj = world.token(client, "supervisor"), world.token(client, "adjuster")
+    for _ in range(3):
+        client.get(f"/api/v1/claims/{cid}", headers=sup)
+    client.get(f"/api/v1/claims/{cid}", headers=adj)
+    assert audit_actions(cid).count("claim.viewed") == 2
+
+
 def test_decisions_need_a_reason(client: TestClient, world: Any) -> None:
     r = client.post(
         f"/api/v1/claims/{world.claims['scored_medium']}/decision",
