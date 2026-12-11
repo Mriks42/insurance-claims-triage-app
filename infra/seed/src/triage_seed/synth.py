@@ -24,26 +24,75 @@ MAKE_DISPLAY = {
     "Porche": "Porsche",
     "VW": "Volkswagen",
 }
-MODELS = {
-    "Accura": ["Integra", "Legend", "TL"],
-    "BMW": ["325i", "525i", "740i"],
-    "Chevrolet": ["Cavalier", "Lumina", "Camaro", "Blazer"],
-    "Dodge": ["Neon", "Intrepid", "Caravan"],
-    "Ferrari": ["F355", "456 GT"],
-    "Ford": ["Taurus", "Escort", "Explorer", "Mustang"],
-    "Honda": ["Accord", "Civic", "Prelude"],
-    "Jaguar": ["XJ6", "XJS"],
-    "Lexus": ["ES 300", "LS 400"],
-    "Mazda": ["626", "Protegé", "MX-5"],
-    "Mecedes": ["C220", "E320", "S500"],
-    "Mercury": ["Sable", "Grand Marquis"],
-    "Nisson": ["Altima", "Maxima", "Sentra"],
-    "Pontiac": ["Grand Am", "Bonneville", "Firebird", "Sunfire"],
-    "Porche": ["911", "Boxster"],
-    "Saab": ["900", "9000"],
-    "Saturn": ["SL", "SC"],
-    "Toyota": ["Camry", "Corolla", "4Runner"],
-    "VW": ["Jetta", "Passat", "Golf"],
+# Car models by make AND category, so a "utility vehicle" is an SUV or truck, not a sedan.
+MODELS: dict[str, dict[str, list[str]]] = {
+    "Accura": {
+        "Sedan": ["Integra", "TL", "Legend"],
+        "Sport": ["NSX", "Integra Type R"],
+        "Utility": ["SLX", "MDX"],
+    },
+    "BMW": {"Sedan": ["325i", "525i", "740i"], "Sport": ["M3", "Z3"], "Utility": ["X5"]},
+    "Chevrolet": {
+        "Sedan": ["Malibu", "Lumina", "Cavalier"],
+        "Sport": ["Camaro", "Corvette"],
+        "Utility": ["Blazer", "Tahoe", "Silverado"],
+    },
+    "Dodge": {
+        "Sedan": ["Intrepid", "Neon", "Stratus"],
+        "Sport": ["Viper", "Avenger"],
+        "Utility": ["Durango", "Ram 1500", "Dakota"],
+    },
+    "Ferrari": {"Sedan": ["456 GT"], "Sport": ["F355", "550 Maranello"], "Utility": ["456 GT"]},
+    "Ford": {
+        "Sedan": ["Taurus", "Contour", "Crown Victoria"],
+        "Sport": ["Mustang", "Probe"],
+        "Utility": ["Explorer", "F-150", "Expedition"],
+    },
+    "Honda": {
+        "Sedan": ["Accord", "Civic"],
+        "Sport": ["Prelude", "del Sol"],
+        "Utility": ["CR-V", "Passport"],
+    },
+    "Jaguar": {"Sedan": ["XJ6", "XJ8"], "Sport": ["XK8", "XJS"], "Utility": ["XJ6"]},
+    "Lexus": {
+        "Sedan": ["ES 300", "LS 400", "GS 300"],
+        "Sport": ["SC 400"],
+        "Utility": ["LX 450", "RX 300"],
+    },
+    "Mazda": {
+        "Sedan": ["626", "Protegé", "Millenia"],
+        "Sport": ["MX-5 Miata", "RX-7"],
+        "Utility": ["Navajo", "B4000"],
+    },
+    "Mecedes": {
+        "Sedan": ["C220", "E320", "S500"],
+        "Sport": ["SL500", "SLK230"],
+        "Utility": ["ML320"],
+    },
+    "Mercury": {
+        "Sedan": ["Sable", "Grand Marquis"],
+        "Sport": ["Cougar"],
+        "Utility": ["Mountaineer", "Villager"],
+    },
+    "Nisson": {
+        "Sedan": ["Altima", "Maxima", "Sentra"],
+        "Sport": ["300ZX", "240SX"],
+        "Utility": ["Pathfinder", "Frontier"],
+    },
+    "Pontiac": {
+        "Sedan": ["Grand Am", "Bonneville", "Grand Prix"],
+        "Sport": ["Firebird", "Trans Am"],
+        "Utility": ["Montana", "Aztek"],
+    },
+    "Porche": {"Sedan": ["928"], "Sport": ["911", "Boxster"], "Utility": ["Cayenne"]},
+    "Saab": {"Sedan": ["9000", "9-5"], "Sport": ["900 Turbo"], "Utility": ["9-5 Wagon"]},
+    "Saturn": {"Sedan": ["SL", "LS"], "Sport": ["SC"], "Utility": ["VUE"]},
+    "Toyota": {
+        "Sedan": ["Camry", "Corolla", "Avalon"],
+        "Sport": ["Celica", "Supra"],
+        "Utility": ["4Runner", "Tacoma", "Land Cruiser"],
+    },
+    "VW": {"Sedan": ["Jetta", "Passat"], "Sport": ["Golf GTI", "Corrado"], "Utility": ["EuroVan"]},
 }
 URBAN_CITIES = [
     ("Phoenix", "AZ"),
@@ -214,7 +263,8 @@ def make_policy(
         lo, hi = ADDRESS_DAYS[address_band]
         address_changed = filed_date - dt.timedelta(days=_uniform_int(rng, lo, hi))
     make = row["Make"]
-    models = MODELS.get(make, ["Sedan"])
+    by_category = MODELS.get(make, {})
+    models = by_category.get(row["VehicleCategory"]) or next(iter(by_category.values()), ["Sedan"])
     return (
         {
             "policy_number": number,

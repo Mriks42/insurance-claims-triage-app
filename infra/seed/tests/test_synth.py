@@ -66,3 +66,12 @@ def test_claim_amount_is_plausible() -> None:
     amounts = [synth.claim_amount(25_000, "Collision", "Sedan", 400, rng) for _ in range(500)]
     assert min(amounts) >= 550 and max(amounts) <= 0.85 * 25_000
     assert all(a % 10 == 0 for a in amounts)
+
+
+def test_car_model_matches_the_vehicle_category(row: dict) -> None:
+    utility = _policy({**row, "Make": "Toyota", "VehicleCategory": "Utility"})
+    sport = _policy({**row, "Make": "Toyota", "VehicleCategory": "Sport"})
+    assert utility["vehicle_model"] in synth.MODELS["Toyota"]["Utility"]
+    assert sport["vehicle_model"] in synth.MODELS["Toyota"]["Sport"]
+    for make, cats in synth.MODELS.items():
+        assert set(cats) == {"Sedan", "Sport", "Utility"}, make
