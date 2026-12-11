@@ -1,0 +1,17 @@
+.git
+.venv
+**/__pycache__
+**/*.pyc
+data
+mlruns
+node_modules
+**/node_modules
+apps/web/dist
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode
+coverage
+playwright-report
+test-results

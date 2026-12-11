@@ -1,0 +1,116 @@
+# Insurance Claims Triage App: local stack. Run from the repo root: `docker compose up --build`
+# (compose.yaml at the root includes this file). Training is separate: `make train`.
+
+x-python-build: &python-build
+  context: ..
+  dockerfile: infra/docker/python.Dockerfile
+
+x-db-urls:
+  app: &app-db-url postgresql+psycopg://triage_app:${APP_DB_PASSWORD:-triage_app}@db:5432/triage
+  truth: &truth-db-url postgresql+psycopg://triage_truth:${TRUTH_DB_PASSWORD:-triage_truth}@db:5432/triage
+  owner: &owner-db-url postgresql+psycopg://triage_owner:${OWNER_DB_PASSWORD:-triage_owner}@db:5432/triage
+
+# Only the seed and the worker call Claude, so only they read the env files with the key.
+x-llm-env-files: &llm-env-files
+  - path: ../.env
+    required: false
+  - path: ../data/.env
+    required: false
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: triage
+      POSTGRES_USER: triage_owner
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:-triage_owner}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-triage_app}
+      TRUTH_DB_PASSWORD: ${TRUTH_DB_PASSWORD:-triage_truth}
+    ports: ["5433:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U triage_owner -d triage"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build: { <<: *python-build, args: { PACKAGE: triage-api } }
+    image: insurance-claims-triage-app/api:local
+    command: ["alembic", "-c", "apps/api/alembic.ini", "upgrade", "head"]
+    environment:
+      OWNER_DATABASE_URL: *owner-db-url
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  scorer:
+    build: { <<: *python-build, args: { PACKAGE: triage-scorer } }
+    image: insurance-claims-triage-app/scorer:local
+    command: ["uvicorn", "--factory", "triage_scorer.main:create_app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      ARTIFACTS_DIR: /app/ml/artifacts
+      DATABASE_URL: *app-db-url
+    ports: ["8001:8001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    image: insurance-claims-triage-app/api:local
+    command: ["uvicorn", "--factory", "triage_api.main:create_app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: *app-db-url
+      SCORER_URL: http://scorer:8001
+    ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      scorer: { condition: service_healthy }
+
+  worker:
+    build: { <<: *python-build, args: { PACKAGE: triage-worker } }
+    image: insurance-claims-triage-app/worker:local
+    command: ["python", "-m", "triage_worker.main"]
+    env_file: *llm-env-files
+    environment:
+      DATABASE_URL: *app-db-url
+      SCORER_URL: http://scorer:8001
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      scorer: { condition: service_healthy }
+
+  # One-shot: loads the test-period claims, scores them, and simulates past outcomes.
+  # Does nothing if the database is already seeded. Reseed with `make reseed`.
+  seed:
+    build: { <<: *python-build, args: { PACKAGE: triage-seed } }
+    image: insurance-claims-triage-app/seed:local
+    command: ["python", "-m", "triage_seed.seed"]
+    env_file: *llm-env-files
+    environment:
+      DATABASE_URL: *app-db-url
+      TRUTH_DATABASE_URL: *truth-db-url
+      OWNER_DATABASE_URL: *owner-db-url
+      SCORER_URL: http://scorer:8001
+      SEED_DATA_PATH: /app/data/fraud_oracle.csv
+      SEED_CACHE_DIR: /app/data/cache
+      ARTIFACTS_DIR: /app/ml/artifacts
+    volumes:
+      - ../data:/app/data
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      scorer: { condition: service_healthy }
+    restart: "no"
+
+volumes:
+  pgdata:

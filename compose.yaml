@@ -1,0 +1,4 @@
+# `docker compose up --build` from the repo root runs the whole stack; see infra/docker-compose.yml.
+name: insurance-claims-triage-app
+include:
+  - infra/docker-compose.yml
