@@ -68,6 +68,8 @@ services:
     environment:
       DATABASE_URL: *app-db-url
       SCORER_URL: http://scorer:8001
+      JWT_SECRET: ${JWT_SECRET:-local-dev-only-secret-change-me-in-production}
+      DEMO_MODE: ${DEMO_MODE:-true}
     ports: ["8000:8000"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
@@ -86,6 +88,8 @@ services:
     environment:
       DATABASE_URL: *app-db-url
       SCORER_URL: http://scorer:8001
+      WORKER_CONCURRENCY: "6"
+      EMBEDDER: fastembed
     depends_on:
       migrate: { condition: service_completed_successfully }
       scorer: { condition: service_healthy }

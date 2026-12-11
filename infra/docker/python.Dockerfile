@@ -18,5 +18,11 @@ COPY . /app
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --package "${PACKAGE}"
 
-RUN useradd --create-home --uid 1000 app && chown -R app /app
+# the worker embeds guideline passages; fetch the small embedding model at build time
+ENV FASTEMBED_CACHE_PATH=/opt/fastembed
+RUN if [ "${PACKAGE}" = "triage-worker" ]; then \
+      python -c "from fastembed import TextEmbedding; TextEmbedding('BAAI/bge-small-en-v1.5')"; \
+    fi
+
+RUN useradd --create-home --uid 1000 app && mkdir -p /opt/fastembed && chown -R app /app /opt/fastembed
 USER app

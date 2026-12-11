@@ -80,7 +80,8 @@ def reset_database() -> None:
     url = get_settings().owner_database_url
     if not url:
         raise SystemExit("--reset needs OWNER_DATABASE_URL")
-    tables = [t.fullname for t in Base.metadata.sorted_tables]
+    # guideline passages are reference data maintained by the worker, not seed data: keep them
+    tables = [t.fullname for t in Base.metadata.sorted_tables if t.name != "guideline_chunks"]
     with engine_for(url).begin() as conn:
         conn.execute(text(f"TRUNCATE {', '.join(tables)} RESTART IDENTITY CASCADE"))
     log.info("Emptied %d tables", len(tables))
@@ -314,6 +315,12 @@ def run(*, templates: bool = False) -> dict[str, Any]:
         flight_counts = simulate_in_flight(
             s, history_cutoff, now, claim_ids=[b["claim_id"] for b in built if not b["history"]]
         )
+
+    # investigation briefs for the open queue (the worker writes them; past claims get one on demand)
+    with session_scope(app_engine()) as s:
+        for b in built:
+            if not b["history"] and not b["arrival"]:
+                jobs.enqueue(s, "generate_brief", {"claim_id": b["claim_id"]})
 
     tiers = Counter(
         (("history" if b["history"] else "incoming"), b.get("tier", "arriving")) for b in built

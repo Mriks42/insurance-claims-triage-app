@@ -3,7 +3,7 @@ name = "triage-worker"
 version = "0.1.0"
 description = "Background worker: claims jobs from the Postgres job table (scoring now, briefs in M3)"
 requires-python = ">=3.12"
-dependencies = ["claims-core"]
+dependencies = ["claims-core", "fastembed>=0.4"]
 
 [tool.uv.sources]
 claims-core = { workspace = true }
