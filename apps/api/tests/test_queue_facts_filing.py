@@ -5,9 +5,10 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
+from claims_core import jobs
 from claims_core.models import ClaimFeatures, Job
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
 
@@ -203,4 +204,20 @@ def test_brief_is_requested_on_demand(client: TestClient, world: Any) -> None:
     from claims_core.settings import get_settings
 
     with Session(create_engine(get_settings().owner_database_url or "")) as s:
-        assert s.scalars(select(Job).where(Job.type == "generate_brief")).first() is not None
+        job = s.scalars(select(Job).where(Job.type == "generate_brief")).first()
+        assert job is not None and job.priority == jobs.PRIORITY_INTERACTIVE
+
+
+def test_opening_a_claim_moves_its_queued_brief_up(client: TestClient, world: Any) -> None:
+    from claims_core.settings import get_settings
+
+    engine = create_engine(get_settings().owner_database_url or "")
+    cid = world.claims["scored_high"]
+    with Session(engine) as s, s.begin():
+        job_id = jobs.enqueue(s, "generate_brief", {"claim_id": cid}).id  # the seeded backlog
+    client.get(f"/api/v1/claims/{cid}/brief", headers=world.token(client, "adjuster"))
+    with Session(engine) as s:
+        job = s.get(Job, job_id)
+        assert job is not None and job.priority == jobs.PRIORITY_INTERACTIVE
+        n = s.scalar(select(func.count()).select_from(Job).where(Job.type == "generate_brief"))
+        assert n == 1  # moved up, not duplicated

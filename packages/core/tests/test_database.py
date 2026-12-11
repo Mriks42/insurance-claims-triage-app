@@ -87,3 +87,14 @@ def test_jobs_are_claimed_once_with_skip_locked(app_engine: Engine) -> None:
             and failed.status == JobStatus.QUEUED
             and failed.run_after > jobs.utcnow()
         )
+
+
+def test_interactive_jobs_run_ahead_of_the_backlog(app_engine: Engine) -> None:
+    with Session(app_engine) as s, s.begin():
+        s.execute(text("DELETE FROM jobs"))
+        for i in range(3):
+            jobs.enqueue(s, "test_job", {"i": i})
+        jobs.enqueue(s, "test_job", {"i": "urgent"}, priority=jobs.PRIORITY_INTERACTIVE)
+    with Session(app_engine) as s, s.begin():
+        order = [jobs.claim_next(s, "w", ["test_job"]) for _ in range(4)]
+        assert [j.payload["i"] for j in order if j] == ["urgent", 0, 1, 2]

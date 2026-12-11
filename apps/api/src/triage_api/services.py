@@ -574,5 +574,5 @@ def file_claim(db: Session, body: FileClaimIn, actor_id: int | None) -> Claim:
         actor_type=ActorType.SYSTEM if actor_id is None else ActorType.USER,
         details={"source": body.source},
     )
-    jobs.enqueue(db, "score_claim", {"claim_id": claim.id})
+    jobs.enqueue(db, "score_claim", {"claim_id": claim.id}, priority=jobs.PRIORITY_INTERACTIVE)
     return claim

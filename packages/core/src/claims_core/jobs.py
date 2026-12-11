@@ -18,6 +18,10 @@ from claims_core.enums import JobStatus
 from claims_core.models import Job
 
 NOTIFY_CHANNEL = "jobs"
+# Higher runs first. Someone is waiting on interactive work (a claim just filed, a brief open on
+# screen); the seed's backlog of briefs is background work.
+PRIORITY_BACKGROUND = 0
+PRIORITY_INTERACTIVE = 10
 
 
 def utcnow() -> dt.datetime:
@@ -31,6 +35,7 @@ def enqueue(
     *,
     run_after: dt.datetime | None = None,
     max_attempts: int = 5,
+    priority: int = PRIORITY_BACKGROUND,
 ) -> Job:
     job = Job(
         type=job_type,
@@ -38,6 +43,7 @@ def enqueue(
         status=JobStatus.QUEUED,
         run_after=run_after or utcnow(),
         max_attempts=max_attempts,
+        priority=priority,
     )
     session.add(job)
     session.flush()
@@ -50,7 +56,7 @@ def claim_next(session: Session, worker_id: str, types: Sequence[str] | None = N
     q = (
         select(Job)
         .where(Job.status == JobStatus.QUEUED, Job.run_after <= utcnow())
-        .order_by(Job.run_after, Job.id)
+        .order_by(Job.priority.desc(), Job.run_after, Job.id)
         .limit(1)
         .with_for_update(skip_locked=True)
     )

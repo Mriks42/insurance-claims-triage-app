@@ -107,6 +107,18 @@ def _pending_brief_job(db: DB, claim_id: int) -> Job | None:
     ).first()
 
 
+def _request_brief(db: DB, claim_id: int) -> None:
+    """Someone is waiting for this brief: queue it, or move a queued one ahead of the backlog."""
+    job = _pending_brief_job(db, claim_id)
+    if job is None:
+        if svc.current_score(db, claim_id) is not None:
+            jobs.enqueue(
+                db, "generate_brief", {"claim_id": claim_id}, priority=jobs.PRIORITY_INTERACTIVE
+            )
+    elif job.status == JobStatus.QUEUED and job.priority < jobs.PRIORITY_INTERACTIVE:
+        job.priority = jobs.PRIORITY_INTERACTIVE
+
+
 @router.get("/{claim_id}/brief")
 def get_brief(claim_id: int, db: DB, user: CurrentUser) -> dict[str, Any]:
     try:
@@ -117,10 +129,7 @@ def get_brief(claim_id: int, db: DB, user: CurrentUser) -> dict[str, Any]:
         select(Brief).where(Brief.claim_id == claim_id).order_by(Brief.created_at.desc())
     ).first()
     if brief is None:
-        if _pending_brief_job(db, claim_id) is None and svc.current_score(db, claim_id) is not None:
-            jobs.enqueue(
-                db, "generate_brief", {"claim_id": claim_id}
-            )  # briefs for past claims are made on demand
+        _request_brief(db, claim_id)  # past claims get one on demand; queued ones move up
         return {"status": "pending"}
     return {
         "status": "ready",
@@ -143,8 +152,7 @@ def regenerate_brief(
         svc.load_claim(db, claim_id)
     except LookupError as exc:
         raise _not_found(exc) from exc
-    if _pending_brief_job(db, claim_id) is None:
-        jobs.enqueue(db, "generate_brief", {"claim_id": claim_id})
+    _request_brief(db, claim_id)
     record(db, "brief.requested", claim_id=claim_id, actor_id=user.id)
     return {"status": "queued"}
 

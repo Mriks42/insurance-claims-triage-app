@@ -88,7 +88,10 @@ def handle_score_claim(session: Session, payload: dict[str, Any]) -> None:
             details={"from": CaseStatus.NEW.value, "to": CaseStatus.SCORED.value},
             at=now,
         )
-    jobs.enqueue(session, "generate_brief", {"claim_id": claim_id})
+    # a claim that just arrived is about to be opened: its brief goes ahead of the seeded backlog
+    jobs.enqueue(
+        session, "generate_brief", {"claim_id": claim_id}, priority=jobs.PRIORITY_INTERACTIVE
+    )
 
 
 # --- briefs ------------------------------------------------------------------------------------------
@@ -109,7 +112,9 @@ def build_brief_input(session: Session, claim_id: int) -> BriefInput | None:
     passages = retrieve(
         session, get_embedder(), retrieval_query(reasons, flags, claim.description or "")
     )
-    if not passages:  # guidelines not embedded yet: retry rather than write a brief with nothing to cite
+    if (
+        not passages
+    ):  # guidelines not embedded yet: retry rather than write a brief with nothing to cite
         raise RuntimeError("Guideline passages aren't embedded yet")
     return BriefInput(
         claim_number=claim.claim_number,
