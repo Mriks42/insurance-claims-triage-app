@@ -20,7 +20,7 @@ Policyholders who select unusually high deductibles (e.g., $700 or above) while 
 When the annual premium paid by the policyholder is significantly lower than the expected claim amount, this represents a premium-to-risk imbalance. This pattern is common among policyholders who purchase minimum coverage shortly before filing a pre-planned fraudulent claim.
 
 ### 2.3 Policy Inception and Claim Timing
-Claims filed within the first 90 days of policy inception are flagged as potential fraud. The shorter the gap between policy inception and the first claim, the higher the fraud risk. Claims filed within 7 days of policy inception should receive mandatory SIU review.
+Claims filed within the first 90 days of policy inception are flagged as potential fraud. The shorter the gap between policy inception and the first claim, the higher the fraud risk. Claims filed within 7 days of policy inception should receive a close review.
 
 ## Section 3: Claim Amount Validation
 

@@ -15,41 +15,41 @@ Staged accident fraud costs the U.S. insurance industry an estimated $20–40 bi
 ## Section 2: Common Staged Accident Schemes
 
 ### 2.1 The Swoop and Squat
-A fraudster pulls in front of the target vehicle and brakes suddenly, causing a rear-end collision. The target vehicle's driver is typically found at fault under standard traffic law. Indicators include: policyholder at fault, no police report, no witnesses, sport or utility vehicle category, and a claim filed within the same week as the accident.
+A fraudster pulls in front of the target vehicle and brakes suddenly, causing a rear-end collision. The target vehicle's driver is typically found at fault under standard traffic law. Indicators include: policyholder at fault, no police report, no witnesses, and often a policy that started shortly before the accident.
 
 ### 2.2 The Drive Down
 A fraudster waves the target vehicle into traffic and then deliberately collides with it, later denying they gave the signal. The target is again found at fault. This scheme frequently involves external agents who recruit participants and coordinate the claim filing. Look for: external agent involvement, policyholder at fault, no witness present, and recent address changes suggesting a transient fraud ring.
 
 ### 2.3 The Side Swipe
-Two vehicles in adjacent lanes — one swerves into the other. The fraudster claims the legitimate driver caused the collision. Indicators include: weekend accident timing, no police report, sport vehicle category, and a claim filed on the same day of the week as the accident date.
+Two vehicles in adjacent lanes — one swerves into the other. The fraudster claims the legitimate driver caused the collision. Indicators include: no police report, conflicting accounts of who changed lanes, and no independent witness.
 
 ### 2.4 Phantom Vehicle Schemes
 A claim is filed for damage caused by a vehicle that does not exist or cannot be identified. These are exclusively liability claims. Key indicators: liability-only base policy, no police report, no witness, policyholder at fault, and a high deductible suggesting the policyholder is not concerned about their own vehicle damage.
 
 ### 2.5 Paper Accidents
-No collision occurs at all — the claim is entirely fabricated. These are the hardest to detect but leave the clearest documentary gaps: no police report, no witness, same-day filing, and often a very early claim relative to policy inception date.
+No collision occurs at all — the claim is entirely fabricated. These are the hardest to detect but leave the clearest documentary gaps: no police report, no witness, and often a very early claim relative to policy inception date.
 
 ---
 
 ## Section 3: Indicators Specific to Staged Accidents
 
 ### 3.1 Fault and Documentation Pattern
-The combination of policyholder at fault with no police report is the single strongest indicator of a staged accident. Legitimate at-fault accidents almost always result in a police report because the at-fault driver has an incentive to document the scene to protect themselves legally. When this documentation is absent, the claim warrants mandatory escalation.
+The combination of policyholder at fault with no police report is a recognised staged-accident pattern. Legitimate at-fault accidents almost always result in a police report because the at-fault driver has an incentive to document the scene to protect themselves legally. When this documentation is absent, the claim warrants a closer review.
 
 ### 3.2 Witness Absence
-Staged accidents are carefully orchestrated to avoid independent witnesses. When both a police report and witnesses are absent simultaneously, the probability of fraud increases substantially. Claims with this dual absence should be automatically routed to SIU regardless of the computed risk score.
+Staged accidents are carefully orchestrated to avoid independent witnesses. When both a police report and witnesses are absent simultaneously, the probability of fraud increases substantially. Because most claims have neither, dual absence alone does not justify referral; it strengthens other staged-accident indicators.
 
 ### 3.3 Timing Patterns
-Staged accidents cluster on weekends and late evenings when police response is slower and fewer bystanders are present. Claims filed within the same week as the accident date — particularly on the same day of the week — suggest the filing was pre-planned rather than reactive. A gap of zero days between accident and claim is a mandatory SIU trigger.
+Check the sequence of events: when the policy started, when the accident happened and when it was reported. An accident or claim soon after the policy started is a stronger signal than the day of the week. In this book of business, quick filing after the accident is not itself a risk signal, and no timing pattern should trigger referral on its own.
 
 ### 3.4 Vehicle and Policy Configuration
-Sport vehicles are overrepresented in staged accident fraud because they are associated with higher repair costs and more aggressive driving profiles that make collision scenarios plausible. Liability-only coverage on a sport vehicle is the highest-risk policy configuration in the dataset. All Perils coverage on older vehicles (over 7 years) is the second highest-risk configuration due to total loss fraud potential.
+In this book of business, all-perils cover shows the highest fraud rate and liability-only cover the lowest; sport vehicles are mostly on liability-only cover and show low rates. All-perils cover on older vehicles (over 7 years) deserves attention because of total-loss fraud potential.
 
 ### 3.5 Agent and Network Indicators
 External agents are statistically associated with higher staged accident rates due to reduced oversight and performance-based compensation. When an external agent files a claim that also lacks a police report and witness, the claim should be cross-referenced against other claims filed by the same agent for pattern detection. Fraud rings often use the same agent to file multiple staged accident claims within a short period.
 
 ### 3.6 Address Change Proximity
-A recent address change (within 6 months to 1 year before the claim) combined with a staged accident profile suggests the policyholder may be part of a transient fraud ring that relocates to avoid detection. This combination — recent address change, no police report, policyholder at fault — is a three-factor trigger for mandatory SIU referral.
+A recent address change (within 6 months to 1 year before the claim) combined with a staged accident profile suggests the policyholder may be part of a transient fraud ring that relocates to avoid detection. This combination — recent address change, no police report, policyholder at fault — is a strong combination of red flags that should prompt a closer review; referral to SIU is the adjuster's decision.
 
 ---
 
