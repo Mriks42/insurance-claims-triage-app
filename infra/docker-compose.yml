@@ -94,6 +94,14 @@ services:
       migrate: { condition: service_completed_successfully }
       scorer: { condition: service_healthy }
 
+  # The UI at http://localhost:8080; nginx proxies /api to the API.
+  web:
+    build: { context: ../apps/web }
+    image: insurance-claims-triage-app/web:local
+    ports: ["8080:80"]
+    depends_on:
+      api: { condition: service_healthy }
+
   # One-shot: loads the test-period claims, scores them, and simulates past outcomes.
   # Does nothing if the database is already seeded. Reseed with `make reseed`.
   seed:
