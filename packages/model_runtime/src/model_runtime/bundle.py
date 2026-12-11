@@ -154,6 +154,27 @@ class ScoringModel:
             for flag, sources in encoder.flag_sources.items()
         }
 
+    def with_reference(
+        self, margins: Sequence[float], high_share: float = 0.05, medium_share: float = 0.15
+    ) -> ScoringModel:
+        """Same model, but tiers and percentiles relative to another score distribution.
+
+        Used to recalibrate to the claims being triaged (scores only, no labels), so roughly
+        5% / 15% / 80% land in High / Medium / Low even when the population has drifted.
+        """
+        ref = np.sort(np.asarray(margins, dtype=np.float64))
+        if len(ref) < 20:
+            raise ValueError("A reference needs at least 20 scores")
+        thresholds = {
+            "high": float(np.quantile(ref, 1 - high_share)),
+            "medium": float(np.quantile(ref, 1 - high_share - medium_share)),
+        }
+        clone = ScoringModel.__new__(ScoringModel)
+        clone.__dict__.update(self.__dict__)
+        clone.thresholds = thresholds
+        clone.reference = ref
+        return clone
+
     # --- pieces -----------------------------------------------------------------------
     def encode(self, records: Sequence[Mapping[str, Any]]) -> np.ndarray:
         return self.encoder.transform(records)

@@ -143,3 +143,15 @@ def test_committed_bundle_loads_and_scores_a_claim() -> None:
     assert result.tier in ("high", "medium", "low")
     assert 0 <= result.percentile <= 99
     assert result.model_version == (ARTIFACTS / "LATEST").read_text().strip()
+
+
+@pytest.mark.skipif(not (ARTIFACTS / "LATEST").exists(), reason="no committed model bundle yet")
+def test_with_reference_recalibrates_tiers_and_percentiles() -> None:
+    model = load_bundle(resolve_bundle_dir(ARTIFACTS))
+    margins = np.linspace(-6, 0, 1000)
+    clone = model.with_reference(margins)
+    tiers = clone.tier_of(margins)
+    assert abs(tiers.count("high") / len(margins) - 0.05) < 0.01
+    assert abs(tiers.count("medium") / len(margins) - 0.15) < 0.01
+    assert clone.percentile_of(np.array([0.0]))[0] == 99
+    assert model.thresholds != clone.thresholds  # the original is untouched
