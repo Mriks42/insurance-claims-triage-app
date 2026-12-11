@@ -191,6 +191,8 @@ Platt (sigmoid) and isotonic calibration are fit on validation scores and compar
 - The thresholds and 1,001 reference quantiles of the validation score distribution are saved. Percentile means the share of reference claims with a lower score, capped at 99 so the UI never says "higher than 100%".
 - On test, the actual share in each tier is reported. It won't be exactly 5/15/80, because the test period differs from validation.
 
+> **Decided on 2026-12-10 for the product (M2):** the final model put only 2.5% of test-period claims in High instead of 5%, because its scores run slightly lower than the fold models'. The app therefore recalibrates tiers and percentiles to the claims being triaged. The seed saves the score distribution of the seeded claims, using scores only and no labels, in `score_references`, and the scorer uses it so roughly 5/15/80 holds. The model card's top-5% and top-20% figures describe this setting.
+
 ### 4.7 Test evaluation (run once, at the end)
 
 - PR-AUC with a bootstrap 95% CI (2,000 resamples), and ROC-AUC with a CI.

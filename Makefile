@@ -1,7 +1,10 @@
-.PHONY: help install train train-fast model-card leakage-audit test test-ml lint format typecheck
+.PHONY: help install up down reseed logs train train-fast model-card leakage-audit test test-ml lint format typecheck
 
 help:
 	@echo "make install     install Python dependencies (uv)"
+	@echo "make up          build and start the whole stack (docker compose)"
+	@echo "make reseed      empty the database and seed it again"
+	@echo "make down        stop the stack (keeps the database volume)"
 	@echo "make train       train the fraud model, write ml/artifacts/<version>/ and docs/MODEL_CARD.md"
 	@echo "make train-fast  quick end-to-end dry run (temp dir only)"
 	@echo "make model-card  re-render docs/MODEL_CARD.md from ml/artifacts/LATEST"
@@ -10,7 +13,19 @@ help:
 	@echo "make lint        ruff lint + format check; make typecheck runs mypy"
 
 install:
-	uv sync
+	uv sync --all-packages
+
+up:
+	docker compose up -d --build
+
+down:
+	docker compose down
+
+reseed:
+	docker compose run --rm seed python -m triage_seed.seed --reset
+
+logs:
+	docker compose logs -f --tail=100
 
 train:
 	uv run python -m ml.train

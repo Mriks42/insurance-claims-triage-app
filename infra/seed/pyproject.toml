@@ -1,0 +1,24 @@
+[project]
+name = "triage-seed"
+version = "0.1.0"
+description = "Seeds the app with test-period claims and simulated outcomes (uses ml/ for the split)"
+requires-python = ">=3.12"
+dependencies = [
+    "claims-core",
+    "model-runtime",
+    "pandas>=2.2",
+    "pandera>=0.20",
+    "numpy>=2.0",
+    "faker>=30.0",
+]
+
+[tool.uv.sources]
+claims-core = { workspace = true }
+model-runtime = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/triage_seed"]
