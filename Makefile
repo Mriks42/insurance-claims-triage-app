@@ -1,4 +1,4 @@
-.PHONY: help install up down reseed logs train train-fast model-card leakage-audit test test-ml lint format typecheck
+.PHONY: help install up down reseed logs train train-fast model-card leakage-audit test test-ml lint format typecheck web-check e2e
 
 help:
 	@echo "make install     install Python dependencies (uv)"
@@ -11,6 +11,8 @@ help:
 	@echo "make leakage-audit  rerun the PolicyNumber / related-claims leakage audit (docs/LEAKAGE_AUDIT.md)"
 	@echo "make test        run all Python tests"
 	@echo "make lint        ruff lint + format check; make typecheck runs mypy"
+	@echo "make web-check   web app: type-check, lint, unit tests, production build"
+	@echo "make e2e         Playwright smoke test + screenshots against a running, seeded stack"
 
 install:
 	uv sync --all-packages
@@ -46,12 +48,18 @@ test-ml:
 	uv run pytest -q ml/tests packages/model_runtime/tests
 
 lint:
-	uv run ruff check ml packages
-	uv run ruff format --check ml packages
+	uv run ruff check .
+	uv run ruff format --check .
 
 format:
-	uv run ruff format ml packages
-	uv run ruff check --fix ml packages
+	uv run ruff format .
+	uv run ruff check --fix .
 
 typecheck:
-	uv run mypy ml packages/model_runtime/src
+	uv run mypy ml packages/model_runtime/src packages/core/src apps/scorer/src apps/api/src apps/worker/src infra/seed/src infra/scripts
+
+web-check:
+	cd apps/web && npm run typecheck && npm run lint && npm test && npm run build
+
+e2e:
+	cd apps/web && WEB_URL=$${WEB_URL:-http://localhost:8080} npx playwright test

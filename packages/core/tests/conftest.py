@@ -39,6 +39,8 @@ def _reachable(url: str) -> bool:
 @pytest.fixture(scope="session")
 def migrated() -> Iterator[None]:
     if not _reachable(OWNER):
+        if os.environ.get("REQUIRE_TEST_DB"):  # CI: a missing database is a failure, not a skip
+            pytest.fail("REQUIRE_TEST_DB is set but the test database is not reachable")
         pytest.skip("test database not running (docker compose up -d db)")
     env = {**os.environ, "OWNER_DATABASE_URL": OWNER}
     cfg = str(REPO / "apps" / "api" / "alembic.ini")
