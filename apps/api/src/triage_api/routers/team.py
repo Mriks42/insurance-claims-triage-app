@@ -145,4 +145,28 @@ def overview(db: DB, user: Annotated[User, Depends(require(Role.SUPERVISOR))]) -
             "by_outcome": dict(Counter(o.value for o, _, _ in decisions)),
         },
         "workload": sorted(workload.values(), key=lambda w: (-w["open"], w["user"]["name"])),
+        "recent_decisions": recent_decisions(db),
     }
+
+
+def recent_decisions(db: DB, limit: int = 8) -> list[dict[str, Any]]:
+    rows = db.execute(
+        select(Decision, Claim.claim_number, User.full_name, Score.tier)
+        .join(Claim, Claim.id == Decision.claim_id)
+        .join(User, User.id == Decision.decided_by)
+        .outerjoin(Score, and_(Score.claim_id == Decision.claim_id, Score.is_current.is_(True)))
+        .order_by(Decision.decided_at.desc(), Decision.id.desc())
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "claim_id": d.claim_id,
+            "claim_number": number,
+            "outcome": d.outcome.value,
+            "tier": tier.value if tier else None,
+            "decided_by": name,
+            "decided_at": d.decided_at.isoformat(),
+            "simulated": d.is_simulated,
+        }
+        for d, number, name, tier in rows
+    ]

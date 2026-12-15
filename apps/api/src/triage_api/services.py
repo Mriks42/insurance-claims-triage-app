@@ -203,6 +203,7 @@ def queue(
                 tier=s.tier.value if s else None,
                 percentile=s.percentile if s else None,
                 top_reason=(s.reason_codes[0]["sentence"] if s and s.reason_codes else None),
+                reasons=[r["sentence"] for r in (s.reason_codes[:2] if s else [])],
                 status=c.status.value,
                 assignee=person(a),
                 days_open=days_open(c, now),

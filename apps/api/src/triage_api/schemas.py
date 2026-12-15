@@ -38,6 +38,7 @@ class QueueRow(BaseModel):
     tier: str | None
     percentile: int | None
     top_reason: str | None
+    reasons: list[str] = []  # the top two, for the queue
     status: str
     assignee: PersonRef | None
     days_open: int

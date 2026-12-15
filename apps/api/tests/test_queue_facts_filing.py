@@ -35,6 +35,7 @@ def test_queue_rows_are_plain_english(client: TestClient, world: Any) -> None:
     rows = client.get("/api/v1/claims", headers=world.token(client, "adjuster")).json()["rows"]
     top = rows[0]  # sorted by risk: the High claim first
     assert top["tier"] == "high" and top["top_reason"] == "Policyholder was at fault"
+    assert top["reasons"][0] == top["top_reason"] and len(top["reasons"]) <= 2
     assert "risk_score" not in top and "raw_score" not in top
 
 
@@ -195,6 +196,9 @@ def test_team_overview_uses_decisions_not_labels(client: TestClient, world: Any)
     assert o["overdue"] == 1 and o["decisions"]["simulated"] == 1
     names = {w["user"]["name"] for w in o["workload"]}
     assert {"Dana Reyes", "Sam Okafor"} <= names
+    (recent,) = o["recent_decisions"]
+    assert recent["outcome"] == "denied_fraud" and recent["simulated"] is True
+    assert set(recent) >= {"claim_number", "decided_by", "decided_at", "tier"}
 
 
 def test_brief_is_requested_on_demand(client: TestClient, world: Any) -> None:
