@@ -9,6 +9,7 @@ import httpx
 from claims_core.enums import Role
 from claims_core.models import AuditLog, Claim, GuidelineChunk, Policy, User
 from claims_core.scorer_client import model_summary
+from claims_core.vehicles import describe_vehicle, price_phrase
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 
@@ -32,7 +33,13 @@ def policy_lookup(
         "policy_number": p.policy_number,
         "holder": p.claimant.full_name,
         "coverage": p.coverage,
-        "vehicle": f"{p.vehicle_year} {p.vehicle_make_display} {p.vehicle_model}",
+        "vehicle": describe_vehicle(
+            p.vehicle_make_display,
+            p.vehicle_category,
+            p.vehicle_age_band,
+            p.vehicle_model,
+        ),
+        "vehicle_price": price_phrase(p.vehicle_price_band),
         "vehicle_category": p.vehicle_category,
         "vehicle_value": p.vehicle_value,
         "deductible": p.deductible,

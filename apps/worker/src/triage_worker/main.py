@@ -41,6 +41,7 @@ from claims_core.scorer_client import ScorerError
 from claims_core.scorer_client import score as score_claims
 from claims_core.scoring import SLA_DAYS, store_score
 from claims_core.settings import get_settings
+from claims_core.vehicles import describe_vehicle
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -123,7 +124,12 @@ def build_brief_input(session: Session, claim_id: int) -> BriefInput | None:
         reasons=reasons,
         claim_amount=float(claim.claim_amount),
         coverage=policy.coverage,
-        vehicle=f"{policy.vehicle_year} {policy.vehicle_make_display} {policy.vehicle_model} ({policy.vehicle_category.lower()})",
+        vehicle=describe_vehicle(
+            policy.vehicle_make_display,
+            policy.vehicle_category,
+            policy.vehicle_age_band,
+            policy.vehicle_model,
+        ),
         accident_area=claim.accident_area,
         fault=claim.fault.value,
         police_report_filed=claim.police_report_filed,

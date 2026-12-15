@@ -18,16 +18,18 @@ from pathlib import Path
 
 from claims_core.llm import complete
 from claims_core.settings import Settings
+from claims_core.vehicles import describe_vehicle
 from pydantic import BaseModel, ConfigDict
 
 log = logging.getLogger(__name__)
-PROMPT_VERSION = "desc-v1"
+PROMPT_VERSION = "desc-v2"  # v2: the vehicle as recorded, no model name or year
 
 SYSTEM = (
     "You write short incident descriptions for a car insurance claims system. Write 2 or 3 plain "
     "sentences in the neutral voice of an intake agent summarising what the claimant reported. Use only "
-    "the facts given. Do not invent injuries, people's names, exact times, street names, damage amounts, "
-    "or anything about suspicion, fraud or investigation. No markdown, no lists, no preamble: output only "
+    "the facts given. Describe the vehicle exactly as given: never add a model name or a model year. Do "
+    "not invent injuries, people's names, exact times, street names, damage amounts, or anything about "
+    "suspicion, fraud or investigation. No markdown, no lists, no preamble: output only "
     "the description."
 )
 
@@ -44,11 +46,14 @@ class DescriptionInput(BaseModel):
     fault: str  # policy_holder / third_party
     police_report_filed: bool
     witness_present: bool
-    vehicle_year: int
     vehicle_make: str
-    vehicle_model: str
-    vehicle_category: str
+    vehicle_category: str  # Sedan / Sport / Utility
+    vehicle_age_band: str  # "new", "3 years", "more than 7"
     coverage: str
+
+
+def _vehicle(d: DescriptionInput) -> str:
+    return describe_vehicle(d.vehicle_make, d.vehicle_category, d.vehicle_age_band)
 
 
 def build_prompt(d: DescriptionInput) -> str:
@@ -61,7 +66,7 @@ def build_prompt(d: DescriptionInput) -> str:
             f"- At fault according to the report: {fault}",
             f"- Police report filed: {'yes' if d.police_report_filed else 'no'}",
             f"- Independent witness: {'yes' if d.witness_present else 'no'}",
-            f"- Vehicle: {d.vehicle_year} {d.vehicle_make} {d.vehicle_model} ({d.vehicle_category.lower()})",
+            f"- Vehicle: {_vehicle(d)}",
             f"- Policy cover: {d.coverage.lower()}",
             "",
             "Write the description.",
@@ -77,7 +82,7 @@ def prompt_key(d: DescriptionInput, model: str) -> str:
 def template_description(d: DescriptionInput) -> str:
     """Deterministic fallback, varied by a hash of the inputs."""
     h = int(hashlib.sha256(d.model_dump_json().encode()).hexdigest(), 16)
-    vehicle = f"{d.vehicle_year} {d.vehicle_make} {d.vehicle_model}"
+    vehicle = _vehicle(d)
     place = f"in {d.city}, {d.state}"
     openers = [
         f"The claimant reports a collision involving their {vehicle} {place} on a {d.accident_weekday}.",

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 
 import numpy as np
 from faker import Faker
 from triage_seed import synth
+from triage_seed.descriptions import DescriptionInput, build_prompt, template_description
 
 
 def _policy(row: dict, seed: int = 0) -> dict:
@@ -68,10 +70,23 @@ def test_claim_amount_is_plausible() -> None:
     assert all(a % 10 == 0 for a in amounts)
 
 
-def test_car_model_matches_the_vehicle_category(row: dict) -> None:
-    utility = _policy({**row, "Make": "Toyota", "VehicleCategory": "Utility"})
-    sport = _policy({**row, "Make": "Toyota", "VehicleCategory": "Sport"})
-    assert utility["vehicle_model"] in synth.MODELS["Toyota"]["Utility"]
-    assert sport["vehicle_model"] in synth.MODELS["Toyota"]["Sport"]
-    for make, cats in synth.MODELS.items():
-        assert set(cats) == {"Sedan", "Sport", "Utility"}, make
+def test_no_vehicle_model_or_year_is_invented(row: dict) -> None:
+    """The source data records make, category, age band and price band, and nothing more."""
+    p = _policy({**row, "Make": "Pontiac", "VehicleCategory": "Sedan", "AgeOfVehicle": "3 years"})
+    assert p["vehicle_model"] is None
+    d = DescriptionInput(
+        accident_area="urban",
+        city="Dallas",
+        state="TX",
+        accident_weekday="Tuesday",
+        fault="third_party",
+        police_report_filed=False,
+        witness_present=False,
+        vehicle_make=p["vehicle_make_display"],
+        vehicle_category=p["vehicle_category"],
+        vehicle_age_band=p["vehicle_age_band"],
+        coverage="Collision",
+    )
+    for text in (build_prompt(d), template_description(d)):
+        assert "Pontiac sedan, 3 years old" in text
+        assert not re.search(r"\b(19|20)\d{2}\b", text)  # no model year anywhere

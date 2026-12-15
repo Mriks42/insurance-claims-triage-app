@@ -41,6 +41,7 @@ from claims_core.models import (
     Task,
     User,
 )
+from claims_core.vehicles import describe_vehicle, price_phrase
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, aliased
 
@@ -322,7 +323,13 @@ def claim_detail(db: Session, user: User, claim_id: int, *, log_view: bool = Tru
         policy={
             "policy_number": policy.policy_number,
             "coverage": policy.coverage,
-            "vehicle": f"{policy.vehicle_year} {policy.vehicle_make_display} {policy.vehicle_model}",
+            "vehicle": describe_vehicle(
+                policy.vehicle_make_display,
+                policy.vehicle_category,
+                policy.vehicle_age_band,
+                policy.vehicle_model,
+            ),
+            "vehicle_price": price_phrase(policy.vehicle_price_band),
             "vehicle_category": policy.vehicle_category,
             "vehicle_value": policy.vehicle_value,
             "deductible": policy.deductible,

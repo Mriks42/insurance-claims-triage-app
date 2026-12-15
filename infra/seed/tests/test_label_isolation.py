@@ -49,10 +49,9 @@ INPUT = dict(
     fault="policy_holder",
     police_report_filed=False,
     witness_present=False,
-    vehicle_year=2019,
     vehicle_make="Honda",
-    vehicle_model="Accord",
     vehicle_category="Sedan",
+    vehicle_age_band="3 years",
     coverage="Collision",
 )
 FORBIDDEN_NAMES = {

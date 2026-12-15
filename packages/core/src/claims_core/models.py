@@ -115,8 +115,9 @@ class Policy(Base):
     )  # dataset BasePolicy: All Perils / Collision / Liability
     vehicle_make: Mapped[str] = mapped_column(String(40))  # dataset value (model input)
     vehicle_make_display: Mapped[str] = mapped_column(String(40))
-    vehicle_model: Mapped[str] = mapped_column(String(40))
-    vehicle_year: Mapped[int] = mapped_column(Integer)
+    # The source data has no model name; a real policy feed may supply one.
+    vehicle_model: Mapped[str | None] = mapped_column(String(40))
+    vehicle_year: Mapped[int] = mapped_column(Integer)  # not shown; intake derives the age band
     vehicle_category: Mapped[str] = mapped_column(String(20))
     vehicle_price_band: Mapped[str] = mapped_column(String(20))
     vehicle_value: Mapped[int] = mapped_column(Integer)

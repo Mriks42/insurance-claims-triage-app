@@ -27,6 +27,7 @@ from claims_core.models import (
     User,
 )
 from claims_core.settings import get_settings
+from claims_core.vehicles import describe_vehicle
 from model_runtime import resolve_bundle_dir
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import ProgrammingError
@@ -72,7 +73,9 @@ def claim_record(s: Any, claim: Claim) -> dict[str, Any]:
             "policy_number": p.policy_number,
             "start_date": _iso(p.start_date),
             "coverage": p.coverage,
-            "vehicle": f"{p.vehicle_year} {p.vehicle_make_display} {p.vehicle_model} ({p.vehicle_category})",
+            "vehicle": describe_vehicle(
+                p.vehicle_make_display, p.vehicle_category, p.vehicle_age_band, p.vehicle_model
+            ),
             "vehicle_value": p.vehicle_value,
             "deductible": p.deductible,
             "agent_type": p.agent_type,
@@ -201,9 +204,9 @@ def main() -> None:
     table: dict[str, dict[bool, int]] = {}
     for tier, is_hist, c in tiers:
         table.setdefault(tier.value, {})[bool(is_hist)] = c
-    for tier in ("high", "medium", "low"):
-        h, i = table.get(tier, {}).get(True, 0), table.get(tier, {}).get(False, 0)
-        lines.append(f"| {tier} | {h} | {i} | {h + i} |")
+    for name in ("high", "medium", "low"):
+        h, i = table.get(name, {}).get(True, 0), table.get(name, {}).get(False, 0)
+        lines.append(f"| {name} | {h} | {i} | {h + i} |")
     lines += [
         "",
         f"Statuses: {dict(statuses)}; open tasks: {open_tasks}; held back for later arrival: {statuses.get('new', 0)}",

@@ -183,10 +183,9 @@ def run(*, templates: bool = False) -> dict[str, Any]:
                     fault="policy_holder" if row["Fault"] == "Policy Holder" else "third_party",
                     police_report_filed=row["PoliceReportFiled"] == "Yes",
                     witness_present=row["WitnessPresent"] == "Yes",
-                    vehicle_year=policy["vehicle_year"],
                     vehicle_make=policy["vehicle_make_display"],
-                    vehicle_model=policy["vehicle_model"],
                     vehicle_category=policy["vehicle_category"],
+                    vehicle_age_band=policy["vehicle_age_band"],
                     coverage=policy["coverage"],
                 ),
             }

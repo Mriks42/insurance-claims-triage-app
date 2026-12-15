@@ -121,7 +121,8 @@ export function ClaimPage() {
                 <Field label="Independent witness">{yesNo(c.witness_present)}</Field>
                 <Field label="Injuries">{yesNo(c.injuries_reported)}</Field>
                 <Field label="Vehicle">
-                  {p.vehicle} ({String(p.vehicle_category).toLowerCase()})
+                  {p.vehicle}
+                  <span className="block text-xs text-zinc-500">Valued {p.vehicle_price}</span>
                 </Field>
                 <Field label="Cover">
                   {p.coverage}, {formatMoney(Number(p.deductible))} deductible

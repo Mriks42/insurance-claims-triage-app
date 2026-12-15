@@ -85,7 +85,7 @@ def test_filing_a_claim_derives_model_inputs_and_queues_scoring(
     lookup = client.get(
         f"/api/v1/policies/lookup?policy_number={world.policy_number}", headers=adj
     ).json()
-    assert lookup["vehicle"] == "2019 Honda Accord"
+    assert lookup["vehicle"] == "Honda Accord (sedan), 7 years old"  # a policy feed with a model
     accident = dt.datetime.now(dt.UTC).date() - dt.timedelta(days=3)
     r = client.post(
         "/api/v1/claims",
