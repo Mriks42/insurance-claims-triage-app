@@ -29,6 +29,8 @@ class LLMResult:
     text: str | None
     generated_by: str  # model id, or "template:<reason>"
     request_id: str | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0  # includes thinking
 
 
 @lru_cache(maxsize=1)
@@ -75,9 +77,10 @@ def complete(
     except anthropic.APIConnectionError:
         log.warning("LLM unreachable; using a template")
         return LLMResult(None, "template:connection-error")
+    used = {"input_tokens": msg.usage.input_tokens, "output_tokens": msg.usage.output_tokens}
     if msg.stop_reason == "refusal":
-        return LLMResult(None, "template:refusal", msg._request_id)
+        return LLMResult(None, "template:refusal", msg._request_id, **used)
     text = "".join(block.text for block in msg.content if block.type == "text").strip()
     if not text or msg.stop_reason == "max_tokens":
-        return LLMResult(None, "template:empty-or-truncated", msg._request_id)
-    return LLMResult(text, s.llm_model, msg._request_id)
+        return LLMResult(None, "template:empty-or-truncated", msg._request_id, **used)
+    return LLMResult(text, s.llm_model, msg._request_id, **used)
