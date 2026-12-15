@@ -55,6 +55,11 @@ def _clean_value(v: Any) -> Any:
 
 
 def load_test_period(data_path: Path, bundle_dir: Path) -> PeriodData:
+    if not data_path.exists():
+        raise SystemExit(
+            f"The source data isn't there: {data_path}. Download fraud_oracle.csv from Kaggle "
+            "(Vehicle Insurance Claim Fraud Detection) into data/, then run `make reseed`."
+        )
     raw = load_raw(data_path)
     df = add_dates(clean(raw))
     split = time_split(df)

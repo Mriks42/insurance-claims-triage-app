@@ -264,7 +264,7 @@ Nothing besides the scorer loads the model.
 | Claimant | Faker name, email, phone and address. Date of birth is consistent with `Age` at the accident, or empty when not recorded |
 | Dates | Reconstructed accident and filed dates (§1.3), shifted forward by a fixed number of **whole weeks**, which keeps order, gaps and weekdays (see Q4 for the anchor) |
 | Policy record | Start date sampled inside the `Days_Policy_Accident` band (and consistent with `Days_Policy_Claim` where possible; conflicts are counted in the seed report). Address-change date from the `AddressChange_Claim` band, past-claims count from the `PastNumberOfClaims` band, plus deductible, agent type and number of cars |
-| Vehicle | Corrected make name, a plausible model, and model year = accident year − sampled vehicle age. Value is sampled inside the `VehiclePrice` band |
+| Vehicle | Corrected make name with the recorded category, age band and price band ("Pontiac sedan, 3 years old"). **Changed in M5:** no model name or model year is shown, because invented period models produced cars that never existed once dates were shifted (a 2024 Pontiac Grand Am). The year stays on the policy, unseen, so intake can derive the age band. Value is sampled inside the `VehiclePrice` band and only drives the claim amount |
 | Accident location | Faker city and state: large cities for Urban, small towns for Rural |
 | Claim amount | Vehicle value × a damage fraction drawn by coverage type (liability = third-party damage), × a category factor, at least deductible + $100, rounded to $10. **Drawn without the label**; a test checks this |
 | Description | 2–3 sentences from the LLM, built from fault, police report, witnesses, vehicle, coverage and area only. Template fallback without a key (§7.4) |
