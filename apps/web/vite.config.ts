@@ -17,5 +17,7 @@ export default defineConfig({
     setupFiles: ["./src/test/setup.ts"],
     include: ["src/**/*.test.{ts,tsx}"],
     css: false,
+    // west of UTC, where a date-only value read as UTC would show the day before
+    env: { TZ: "America/Los_Angeles" },
   },
 });

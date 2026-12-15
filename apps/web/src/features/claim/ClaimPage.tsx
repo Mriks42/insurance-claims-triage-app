@@ -37,7 +37,12 @@ export function ClaimPage() {
   const id = Number(claimId);
   const { user } = useAuth();
   const [passageId, setPassageId] = useState<number | null>(null);
-  const q = useQuery({ queryKey: ["claim", id], queryFn: () => api.get<ClaimDetail>(`/claims/${id}`), refetchInterval: 30_000 });
+  const q = useQuery({
+    queryKey: ["claim", id],
+    queryFn: () => api.get<ClaimDetail>(`/claims/${id}`),
+    // a claim filed a moment ago is scored within seconds: check often until it is
+    refetchInterval: (query) => (query.state.data && !query.state.data.risk ? 2000 : 30_000),
+  });
 
   if (q.isError) return <ErrorState message={(q.error as Error).message} onRetry={() => q.refetch()} />;
   if (q.isLoading || !q.data) {

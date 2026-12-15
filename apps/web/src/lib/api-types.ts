@@ -730,6 +730,11 @@ export interface components {
             percentile: number | null;
             /** Top Reason */
             top_reason: string | null;
+            /**
+             * Reasons
+             * @default []
+             */
+            reasons: string[];
             /** Status */
             status: string;
             assignee: components["schemas"]["PersonRef"] | null;

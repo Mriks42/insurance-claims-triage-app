@@ -3,7 +3,13 @@ const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric
 const dateTimeFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 export const formatMoney = (n: number) => currency.format(n);
-export const formatDate = (iso: string) => dateFmt.format(new Date(iso));
+/** A date-only value ("2021-05-17") is a calendar day, not midnight UTC: read it in local time,
+ *  or US time zones show the day before. */
+export function parseDate(iso: string): Date {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(iso);
+}
+export const formatDate = (iso: string) => dateFmt.format(parseDate(iso));
 export const formatDateTime = (iso: string) => dateTimeFmt.format(new Date(iso));
 
 export function formatRelative(iso: string, now = Date.now()): string {

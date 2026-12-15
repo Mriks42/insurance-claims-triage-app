@@ -131,12 +131,17 @@ export function QueuePage() {
       },
       {
         id: "top_reason",
-        header: "Top reason",
-        cell: ({ row }) => (
-          <span className="block truncate text-zinc-600" title={row.original.top_reason ?? undefined}>
-            {row.original.top_reason ?? "—"}
-          </span>
-        ),
+        header: "Top reasons",
+        cell: ({ row }) => {
+          const [first, second] = row.original.reasons;
+          if (!first) return <span className="text-zinc-400">—</span>;
+          return (
+            <div className="leading-tight" title={row.original.reasons.join("\n")}>
+              <p className="truncate text-zinc-700">{first}</p>
+              {second && <p className="truncate text-xs text-zinc-500">{second}</p>}
+            </div>
+          );
+        },
       },
       { id: "status", header: "Status", cell: ({ row }) => <StatusBadge status={row.original.status} /> },
       {

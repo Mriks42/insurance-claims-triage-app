@@ -10,15 +10,14 @@ interface NavItem {
   label: string;
   icon: typeof ClipboardList;
   roles: string[];
-  soon?: boolean;
 }
 
 const NAV: NavItem[] = [
   { to: "/", label: "Claims queue", icon: ClipboardList, roles: ["adjuster", "investigator", "supervisor"] },
-  { to: "/file", label: "File a claim", icon: FilePlus2, roles: ["adjuster", "supervisor"], soon: true },
-  { to: "/team", label: "Team overview", icon: Users, roles: ["supervisor"], soon: true },
-  { to: "/model", label: "Model", icon: LineChart, roles: ["supervisor"], soon: true },
-  { to: "/audit", label: "Audit log", icon: ScrollText, roles: ["supervisor"], soon: true },
+  { to: "/file", label: "File a claim", icon: FilePlus2, roles: ["adjuster", "supervisor"] },
+  { to: "/team", label: "Team overview", icon: Users, roles: ["supervisor"] },
+  { to: "/model", label: "Model", icon: LineChart, roles: ["supervisor"] },
+  { to: "/audit", label: "Audit log", icon: ScrollText, roles: ["supervisor"] },
 ];
 
 export function AppShell() {
@@ -36,26 +35,19 @@ export function AppShell() {
             <span className="text-sm font-semibold leading-tight">Insurance Claims Triage App</span>
           </div>
           <nav className="flex flex-1 flex-col gap-0.5 px-2" aria-label="Main">
-            {NAV.filter((n) => n.roles.includes(user.role)).map((n) =>
-              n.soon ? (
-                <span key={n.to} className="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-zinc-400" title="Coming in the next milestone">
-                  <n.icon className="size-4" aria-hidden />
-                  {n.label}
-                </span>
-              ) : (
-                <NavLink
-                  key={n.to}
-                  to={n.to}
-                  end
-                  className={({ isActive }) =>
-                    cn("flex items-center gap-2.5 rounded-md px-2.5 py-2 text-zinc-700 hover:bg-zinc-100", isActive && "bg-zinc-100 font-medium text-zinc-900")
-                  }
-                >
-                  <n.icon className="size-4" aria-hidden />
-                  {n.label}
-                </NavLink>
-              ),
-            )}
+            {NAV.filter((n) => n.roles.includes(user.role)).map((n) => (
+              <NavLink
+                key={n.to}
+                to={n.to}
+                end
+                className={({ isActive }) =>
+                  cn("flex items-center gap-2.5 rounded-md px-2.5 py-2 text-zinc-700 hover:bg-zinc-100", isActive && "bg-zinc-100 font-medium text-zinc-900")
+                }
+              >
+                <n.icon className="size-4" aria-hidden />
+                {n.label}
+              </NavLink>
+            ))}
           </nav>
           <div className="border-t border-zinc-200 p-2">
             <DropdownMenu>

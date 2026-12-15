@@ -5,9 +5,13 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-route
 import { Toaster } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { TooltipProvider } from "@/components/ui/misc";
+import { AuditPage } from "@/features/audit/AuditPage";
 import { LoginPage } from "@/features/auth/LoginPage";
 import { ClaimPage } from "@/features/claim/ClaimPage";
+import { FileClaimPage } from "@/features/file/FileClaimPage";
+import { ModelPage } from "@/features/model/ModelPage";
 import { QueuePage } from "@/features/queue/QueuePage";
+import { TeamPage } from "@/features/team/TeamPage";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import "./index.css";
 
@@ -20,6 +24,13 @@ function RequireAuth({ children }: { children: ReactNode }) {
   const location = useLocation();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+  return children;
+}
+
+/** Hides screens a role can't use; the API enforces the same rules. */
+function RequireRole({ roles, children }: { roles: string[]; children: ReactNode }) {
+  const { user } = useAuth();
+  if (!user || !roles.includes(user.role)) return <Navigate to="/" replace />;
   return children;
 }
 
@@ -40,6 +51,38 @@ createRoot(document.getElementById("root")!).render(
               >
                 <Route index element={<QueuePage />} />
                 <Route path="claims/:claimId" element={<ClaimPage />} />
+                <Route
+                  path="file"
+                  element={
+                    <RequireRole roles={["adjuster", "supervisor"]}>
+                      <FileClaimPage />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="team"
+                  element={
+                    <RequireRole roles={["supervisor"]}>
+                      <TeamPage />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="model"
+                  element={
+                    <RequireRole roles={["supervisor"]}>
+                      <ModelPage />
+                    </RequireRole>
+                  }
+                />
+                <Route
+                  path="audit"
+                  element={
+                    <RequireRole roles={["supervisor"]}>
+                      <AuditPage />
+                    </RequireRole>
+                  }
+                />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
